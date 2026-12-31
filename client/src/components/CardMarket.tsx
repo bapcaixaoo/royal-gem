@@ -48,6 +48,7 @@ export function CardMarket({ className = '' }: { className?: string }) {
     const payment = computeCardPayment(me, card);
     const affordable = payment.canAfford && isMyTurn;
     const isWish = wishlistCardId === card.id;
+    const isNewlyRevealed = publicState!.newlyRevealedCardIds.includes(card.id);
     const bonusColor =
       card.bonus === 'copy_color'
         ? '#E879F9'
@@ -60,7 +61,7 @@ export function CardMarket({ className = '' }: { className?: string }) {
         key={card.id}
         className={`market-card ${affordable ? 'affordable' : ''} ${isWish ? 'wishlist' : ''} ${
           showHint && affordable ? 'hint-glow' : ''
-        }`}
+        } ${isNewlyRevealed ? 'card-reveal-in' : ''}`}
         onClick={() => setInspectedCard({ card, fromReserved: false })}
       >
         {affordable && <span className="afford-tag">Mua</span>}

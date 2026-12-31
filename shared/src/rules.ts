@@ -29,6 +29,7 @@ import {
   type GemType,
   type GridPos,
   type NonGoldGem,
+  type PlayerMatchStats,
   type PlayerState,
   type PublicGameState,
   type PublicPlayerState,
@@ -45,6 +46,18 @@ export const WIN_PRESTIGE = 20;
 export const WIN_CROWNS = 10;
 export const WIN_MONOCHROME = 10;
 export const MARKET_SIZE: Readonly<Record<CardTier, number>> = { 1: 5, 2: 4, 3: 3 };
+
+export function createEmptyMatchStats(): PlayerMatchStats {
+  return {
+    cardsBought: 0,
+    privilegesUsed: 0,
+    gemsTaken: 0,
+    steals: 0,
+    extraTurns: 0,
+    royalsClaimed: 0,
+    refills: 0,
+  };
+}
 
 export function createEmptyGemCounts(): GemCounts {
   return {
@@ -148,6 +161,9 @@ export function cloneState(state: GameState): GameState {
     pendingEffects: state.pendingEffects.map((e) => ({ ...e })),
     winReasons: state.winReasons.slice(),
     lastRefillPositions: state.lastRefillPositions.slice(),
+    lastActionCells: state.lastActionCells.slice(),
+    newlyRevealedCardIds: state.newlyRevealedCardIds.slice(),
+    matchStats: [{ ...state.matchStats[0] }, { ...state.matchStats[1] }],
     threatNotified: [state.threatNotified[0].slice(), state.threatNotified[1].slice()],
   };
 }
@@ -216,6 +232,9 @@ export function createInitialState(options?: {
     winReasons: [],
     isDraw: false,
     lastRefillPositions: [],
+    lastActionCells: [],
+    newlyRevealedCardIds: [],
+    matchStats: [createEmptyMatchStats(), createEmptyMatchStats()],
     freeRefillCount: 0,
     moveCount: 0,
     threatNotified: [[], []],
@@ -427,6 +446,15 @@ function runStartOfTurnLockCheck(state: GameState, events: GameEvent[]): void {
       state.lastRefillPositions = refill.filledPositions;
       state.freeRefillCount += 1;
       events.push({ type: 'FREE_REFILL', seat, filledPositions: refill.filledPositions });
+      if (!hasAnyMainAction(state, seat)) {
+        if (hasAnyMainAction(state, opp)) {
+          state.activeSeat = opp;
+          state.turnNumber += 1;
+        } else {
+          resolveTieBreak(state, events);
+          return;
+        }
+      }
     } else if (!hasAnyMainAction(state, opp)) {
       // Global deadlock: both players cannot act and bag cannot refill
       resolveTieBreak(state, events);
@@ -444,6 +472,7 @@ function finishTurn(state: GameState, events: GameEvent[]): void {
     state.pendingExtraTurn = false;
     state.phase = 'MAIN_ACTION';
     state.turnNumber += 1;
+    state.matchStats[state.activeSeat].extraTurns += 1;
     events.push({ type: 'EXTRA_TURN', seat: state.activeSeat });
     runStartOfTurnLockCheck(state, events);
     return;
@@ -540,7 +569,9 @@ function advanceResolution(state: GameState, events: GameEvent[]): void {
 function replenishMarketSlot(state: GameState, tier: CardTier, index: number): void {
   const deck = state.decks[tier];
   if (deck.length > 0) {
-    state.market[tier][index] = deck.shift()!;
+    const nextCard = deck.shift()!;
+    state.market[tier][index] = nextCard;
+    state.newlyRevealedCardIds.push(nextCard.id);
   } else {
     state.market[tier].splice(index, 1);
   }
@@ -558,6 +589,8 @@ export function applyAction(inputState: GameState, action: GameAction): ActionRe
   const oppSeat = otherSeat(seat);
   const opp = state.players[oppSeat];
   state.lastRefillPositions = [];
+  state.lastActionCells = [];
+  state.newlyRevealedCardIds = [];
   state.moveCount += 1;
 
   switch (action.type) {
@@ -579,7 +612,18 @@ export function applyAction(inputState: GameState, action: GameAction): ActionRe
       state.sharedPrivileges += 1;
       state.board[action.pos[0]][action.pos[1]] = null;
       player.gems[gem] += 1;
+      state.lastActionCells = [action.pos];
+      state.matchStats[seat].privilegesUsed += 1;
+      state.matchStats[seat].gemsTaken += 1;
       events.push({ type: 'USE_PRIVILEGE', seat, pos: action.pos, gem });
+      if (
+        countNonGoldGems(state.board) === 0 &&
+        !canPlayerBuyAnyCard(state, seat) &&
+        !canPlayerReserveAnyCard(state, seat) &&
+        state.bag.length === 0
+      ) {
+        runStartOfTurnLockCheck(state, events);
+      }
       return { state, events };
     }
 
@@ -598,6 +642,7 @@ export function applyAction(inputState: GameState, action: GameAction): ActionRe
       state.bag = refill.bag;
       state.rngState = refill.nextState;
       state.lastRefillPositions = refill.filledPositions;
+      state.matchStats[seat].refills += 1;
       events.push({ type: 'REFILL_BOARD', seat, filledPositions: refill.filledPositions, penalty: true });
       grantPrivilege(state, oppSeat, events);
       return { state, events };
@@ -619,6 +664,8 @@ export function applyAction(inputState: GameState, action: GameAction): ActionRe
         player.gems[g] += 1;
         taken.push(g);
       }
+      state.lastActionCells = action.positions.slice();
+      state.matchStats[seat].gemsTaken += taken.length;
       events.push({ type: 'TAKE_GEMS', seat, positions: action.positions, gems: taken, penalty });
       if (penalty) {
         grantPrivilege(state, oppSeat, events);
@@ -666,6 +713,7 @@ export function applyAction(inputState: GameState, action: GameAction): ActionRe
       state.board[action.goldPos[0]][action.goldPos[1]] = null;
       player.gems.gold += 1;
       player.reserved.push({ card: reservedCard, isBlind });
+      state.lastActionCells = [action.goldPos];
       events.push({
         type: 'RESERVE_CARD',
         seat,
@@ -713,12 +761,14 @@ export function applyAction(inputState: GameState, action: GameAction): ActionRe
         throw new RuleError('CANNOT_AFFORD', payment.blockedReason ?? 'Không đủ ngọc để mua thẻ.');
       }
 
-      // Pay gems back to bag
+      // Pay gems back to bag (conserve exact gem count!)
       for (const g of ALL_GEMS) {
         const amt = payment.pay[g];
         if (amt > 0) {
           player.gems[g] -= amt;
-          state.bag.push(g);
+          for (let i = 0; i < amt; i++) {
+            state.bag.push(g);
+          }
         }
       }
 
@@ -740,6 +790,7 @@ export function applyAction(inputState: GameState, action: GameAction): ActionRe
         card,
         assignedColor: card.bonus !== 'copy_color' && card.bonus !== 'none' ? card.bonus : null,
       });
+      state.matchStats[seat].cardsBought += 1;
 
       events.push({
         type: 'BUY_CARD',
@@ -807,6 +858,8 @@ export function applyAction(inputState: GameState, action: GameAction): ActionRe
       state.pendingEffects.shift();
       state.board[action.pos[0]][action.pos[1]] = null;
       player.gems[effect.color] += 1;
+      state.lastActionCells = [action.pos];
+      state.matchStats[seat].gemsTaken += 1;
       events.push({ type: 'TAKE_MATCHING', seat, pos: action.pos, color: effect.color });
       advanceResolution(state, events);
       return { state, events };
@@ -822,6 +875,7 @@ export function applyAction(inputState: GameState, action: GameAction): ActionRe
       state.pendingEffects.shift();
       opp.gems[action.gem] -= 1;
       player.gems[action.gem] += 1;
+      state.matchStats[seat].steals += 1;
       events.push({ type: 'STEAL_GEM', seat, from: oppSeat, gem: action.gem });
       advanceResolution(state, events);
       return { state, events };
@@ -840,6 +894,7 @@ export function applyAction(inputState: GameState, action: GameAction): ActionRe
       player.prestige += royal.points;
       player.crowns += royal.crowns;
       state.pendingRoyalPicks = Math.max(0, state.pendingRoyalPicks - 1);
+      state.matchStats[seat].royalsClaimed += 1;
       events.push({ type: 'ROYAL_CLAIM', seat, royalId: royal.id, name: royal.name, points: royal.points });
 
       if (royal.ability === 'extra_turn') {
@@ -1051,5 +1106,20 @@ export function sanitizeStateForSeat(state: GameState, viewerSeat: SeatIndex | n
     winReasons: state.winReasons.slice(),
     isDraw: state.isDraw,
     lastRefillPositions: state.lastRefillPositions.slice(),
+    lastActionCells: state.lastActionCells.slice(),
+    newlyRevealedCardIds: state.newlyRevealedCardIds.slice(),
+    matchStats: [{ ...state.matchStats[0] }, { ...state.matchStats[1] }],
   };
+}
+
+export function sanitizeEventsForSeat(
+  events: ReadonlyArray<GameEvent>,
+  viewerSeat: SeatIndex | null
+): GameEvent[] {
+  return events.map((ev) => {
+    if (ev.type === 'RESERVE_CARD' && ev.isBlind && viewerSeat !== null && ev.seat !== viewerSeat) {
+      return { ...ev, cardId: 'hidden' };
+    }
+    return ev;
+  });
 }

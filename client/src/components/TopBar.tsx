@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { getPlayerThreats, otherSeat, totalGemCount } from '@royal-gem/shared';
+import { getPlayerThreats, getPuzzleById, otherSeat, totalGemCount } from '@royal-gem/shared';
 import { useGameStore } from '../store/gameStore';
 import { GameIcon } from './GameIcon';
 
@@ -13,10 +13,15 @@ export function TopBar() {
     turnDeadlineMs,
     sfxMuted,
     opponentConnected,
+    activePuzzleId,
+    puzzleTurnsUsed,
+    puzzleShowHint,
     toggleSfxMute,
     setShowIntro,
     setShowOpponentDrawer,
     setShowEmotePicker,
+    setPuzzleShowHint,
+    restartPuzzle,
     backToLobby,
   } = useGameStore(
     useShallow((s) => ({
@@ -27,10 +32,15 @@ export function TopBar() {
       turnDeadlineMs: s.turnDeadlineMs,
       sfxMuted: s.sfxMuted,
       opponentConnected: s.opponentConnected,
+      activePuzzleId: s.activePuzzleId,
+      puzzleTurnsUsed: s.puzzleTurnsUsed,
+      puzzleShowHint: s.puzzleShowHint,
       toggleSfxMute: s.toggleSfxMute,
       setShowIntro: s.setShowIntro,
       setShowOpponentDrawer: s.setShowOpponentDrawer,
       setShowEmotePicker: s.setShowEmotePicker,
+      setPuzzleShowHint: s.setPuzzleShowHint,
+      restartPuzzle: s.restartPuzzle,
       backToLobby: s.backToLobby,
     }))
   );
@@ -45,16 +55,23 @@ export function TopBar() {
   if (!publicState) return null;
 
   const viewerSeat = mode === 'local' ? publicState.activeSeat : mySeat;
+  const me = publicState.players[viewerSeat];
   const oppSeat = otherSeat(viewerSeat);
   const opp = publicState.players[oppSeat];
   const oppThreats = getPlayerThreats(opp);
+  const myThreats = getPlayerThreats(me);
   const oppGems = totalGemCount(opp.gems);
   const secLeft = turnDeadlineMs ? Math.max(0, Math.ceil((turnDeadlineMs - nowMs) / 1000)) : null;
+  const activePuzzle = mode === 'puzzle' && activePuzzleId ? getPuzzleById(activePuzzleId) : null;
 
   return (
     <>
       <header className="top-bar">
-        <button className="opp-summary" onClick={() => setShowOpponentDrawer(true)}>
+        <button
+          className="opp-summary"
+          data-dock-target="opp-gems"
+          onClick={() => setShowOpponentDrawer(true)}
+        >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 800 }}>
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 112 }}>
@@ -106,18 +123,68 @@ export function TopBar() {
         </div>
       </header>
 
-      {oppThreats.hasAny && (
+      {/* Puzzle Objective Bar */}
+      {activePuzzle && (
+        <div className="puzzle-bar">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flex: 1 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: 'var(--gold)' }}>
+              <GameIcon name="emote_idea" size={14} />
+              <span>Màn {activePuzzle.number}: {activePuzzle.title}</span>
+              <span className="stat-pill" style={{ fontSize: 10 }}>
+                Lượt: {Math.max(0, activePuzzle.maxPlayerTurns - puzzleTurnsUsed)}/{activePuzzle.maxPlayerTurns}
+              </span>
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text)' }}>{activePuzzle.goalText}</div>
+            {puzzleShowHint && (
+              <div style={{ fontSize: 11, color: 'var(--affordable)', fontWeight: 700 }}>
+                Gợi ý: {activePuzzle.hintText}
+              </div>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+            <button
+              className="btn btn-sm"
+              style={{ flex: '0 0 auto' }}
+              onClick={() => setPuzzleShowHint(!puzzleShowHint)}
+            >
+              Gợi ý
+            </button>
+            <button
+              className="btn btn-sm"
+              style={{ flex: '0 0 auto' }}
+              onClick={restartPuzzle}
+              aria-label="Chơi lại màn"
+            >
+              <GameIcon name="arrow_clockwise" size={14} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Dramatic Threat Radar Banner */}
+      {!activePuzzle && oppThreats.hasAny ? (
         <div className="threat-banner">
           <GameIcon name="warning" size={14} />
           <span>
             {oppThreats.prestige
-              ? `Đối thủ sắp thắng Điểm Uy Tín (${opp.prestige}/20)!`
+              ? `NGUY HIỂM: Đối thủ đạt ${opp.prestige}/20 Điểm!`
               : oppThreats.crowns
-              ? `Đối thủ sắp thắng Vương Miện (${opp.crowns}/10)!`
-              : `Đối thủ sắp thắng Độc Tôn 1 Màu (${oppThreats.maxMonochrome}/10)!`}
+              ? `NGUY HIỂM: Đối thủ đạt ${opp.crowns}/10 Vương Miện!`
+              : `NGUY HIỂM: Đối thủ đạt ${oppThreats.maxMonochrome}/10 Độc Tôn!`}
           </span>
         </div>
-      )}
+      ) : !activePuzzle && myThreats.hasAny ? (
+        <div className="threat-banner match-point">
+          <GameIcon name="star" size={14} />
+          <span>
+            {myThreats.prestige
+              ? `CAO TRÀO: Bạn chỉ còn ${Math.max(0, 20 - me.prestige)} Điểm để thắng!`
+              : myThreats.crowns
+              ? `CAO TRÀO: Bạn chỉ còn ${Math.max(0, 10 - me.crowns)} Vương Miện để thắng!`
+              : `CAO TRÀO: Bạn chỉ còn ${Math.max(0, 10 - myThreats.maxMonochrome)} điểm Độc Tôn!`}
+          </span>
+        </div>
+      ) : null}
     </>
   );
 }

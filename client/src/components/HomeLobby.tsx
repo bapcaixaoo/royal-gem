@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import type { AiDifficulty, TurnTimerSeconds } from '@royal-gem/shared';
+import { TACTICAL_PUZZLES, type AiDifficulty, type TurnTimerSeconds } from '@royal-gem/shared';
+import { MEDAL_META } from '../constants';
 import { useGameStore } from '../store/gameStore';
 import { GameIcon } from './GameIcon';
 
@@ -11,6 +12,9 @@ export function HomeLobby() {
     hintEnabled,
     timerSeconds,
     stats,
+    puzzleSolvedIds,
+    showPuzzleList,
+    showMedalsModal,
     connStatus,
     toastError,
     setPlayerName,
@@ -18,8 +22,11 @@ export function HomeLobby() {
     setHintEnabled,
     setTimerSeconds,
     setShowIntro,
+    setShowPuzzleList,
+    setShowMedalsModal,
     startBotGame,
     startLocalGame,
+    startPuzzle,
     createOnlineRoom,
     joinOnlineRoom,
   } = useGameStore(
@@ -29,6 +36,9 @@ export function HomeLobby() {
       hintEnabled: s.hintEnabled,
       timerSeconds: s.timerSeconds,
       stats: s.stats,
+      puzzleSolvedIds: s.puzzleSolvedIds,
+      showPuzzleList: s.showPuzzleList,
+      showMedalsModal: s.showMedalsModal,
       connStatus: s.connStatus,
       toastError: s.toastError,
       setPlayerName: s.setPlayerName,
@@ -36,8 +46,11 @@ export function HomeLobby() {
       setHintEnabled: s.setHintEnabled,
       setTimerSeconds: s.setTimerSeconds,
       setShowIntro: s.setShowIntro,
+      setShowPuzzleList: s.setShowPuzzleList,
+      setShowMedalsModal: s.setShowMedalsModal,
       startBotGame: s.startBotGame,
       startLocalGame: s.startLocalGame,
+      startPuzzle: s.startPuzzle,
       createOnlineRoom: s.createOnlineRoom,
       joinOnlineRoom: s.joinOnlineRoom,
     }))
@@ -59,10 +72,14 @@ export function HomeLobby() {
         <div style={{ fontSize: 12.5, color: 'var(--text-muted)', fontWeight: 600 }}>
           Royal Gem Duel · 1v1 Mobile Board Game · 3 Cách Thắng
         </div>
-        <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-          <span className="stat-pill">
-            <GameIcon name="trophy" size={14} /> Thắng: {stats.wins}
-          </span>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 7, marginTop: 4 }}>
+          <button
+            className="stat-pill"
+            onClick={() => setShowMedalsModal(true)}
+            style={{ borderColor: 'var(--gold)' }}
+          >
+            <GameIcon name="trophy" size={14} /> Huy Chương: {stats.medals.length}/{MEDAL_META.length}
+          </button>
           <span className="stat-pill">
             <GameIcon name="star" size={14} /> Chuỗi: {stats.streak}
           </span>
@@ -83,6 +100,24 @@ export function HomeLobby() {
         />
       </div>
 
+      {/* Prominent Tactical Puzzles Entry */}
+      <div className="lobby-card" style={{ borderColor: 'rgba(250, 204, 21, 0.45)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13.5, fontWeight: 800, color: 'var(--gold)' }}>
+            <GameIcon name="emote_idea" size={18} /> Thử Thách Giải Đố
+          </div>
+          <span className="stat-pill" style={{ borderColor: 'var(--gold)' }}>
+            {puzzleSolvedIds.length}/{TACTICAL_PUZZLES.length} Hoàn thành
+          </span>
+        </div>
+        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+          7 thế cờ thực chiến 1-2 lượt giúp bạn làm chủ mẹo Cuộn, Sao Chép, Hoàng Gia & bẫy ngọc.
+        </div>
+        <button className="btn btn-gold" onClick={() => setShowPuzzleList(true)}>
+          <GameIcon name="award" size={17} /> Chọn Màn Giải Đố
+        </button>
+      </div>
+
       <div className="lobby-card">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13.5, fontWeight: 800 }}>
@@ -94,7 +129,7 @@ export function HomeLobby() {
             style={{ borderColor: hintEnabled ? 'var(--affordable)' : 'var(--border)' }}
           >
             <GameIcon name={hintEnabled ? 'checkmark' : 'cross'} size={12} />
-            Gợi ý 3 lượt đầu
+            Gợi ý đầu trận
           </button>
         </div>
         <div className="seg-row">
@@ -124,7 +159,7 @@ export function HomeLobby() {
               className={`seg-btn ${timerSeconds === sec ? 'active' : ''}`}
               onClick={() => setTimerSeconds(sec)}
             >
-              {sec === 0 ? 'Không đếm giờ' : `${sec}s / lượt`}
+              {sec === 0 ? 'Tắt' : `${sec}s / lượt`}
             </button>
           ))}
         </div>
@@ -160,6 +195,99 @@ export function HomeLobby() {
         <div className="context-bar warn" style={{ maxWidth: '100%' }}>
           <GameIcon name="warning" size={16} />
           <span>{toastError}</span>
+        </div>
+      )}
+
+      {/* Puzzle Selector Modal */}
+      {showPuzzleList && (
+        <div className="backdrop center" onClick={() => setShowPuzzleList(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 16, color: 'var(--gold)' }}>
+                <GameIcon name="emote_idea" size={20} /> Thử Thách Giải Đố ({puzzleSolvedIds.length}/{TACTICAL_PUZZLES.length})
+              </div>
+              <button className="icon-btn" onClick={() => setShowPuzzleList(false)} aria-label="Đóng">
+                <GameIcon name="cross" size={16} />
+              </button>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+              {TACTICAL_PUZZLES.map((p) => {
+                const solved = puzzleSolvedIds.includes(p.id);
+                return (
+                  <button
+                    key={p.id}
+                    className="btn"
+                    style={{
+                      justifyContent: 'space-between',
+                      padding: '8px 12px',
+                      minHeight: 54,
+                      textAlign: 'left',
+                      borderColor: solved ? 'var(--affordable)' : 'var(--border)',
+                    }}
+                    onClick={() => startPuzzle(p.id)}
+                  >
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      <span style={{ fontSize: 13, fontWeight: 800 }}>
+                        {p.number}. {p.title}
+                      </span>
+                      <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                        {p.difficulty} · {p.concept}
+                      </span>
+                    </div>
+                    <GameIcon name={solved ? 'checkmark' : 'arrow_right'} size={18} />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Medals Modal */}
+      {showMedalsModal && (
+        <div className="backdrop center" onClick={() => setShowMedalsModal(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 16, color: 'var(--gold)' }}>
+                <GameIcon name="trophy" size={20} /> Bộ Sưu Tập Huy Chương
+              </div>
+              <button className="icon-btn" onClick={() => setShowMedalsModal(false)} aria-label="Đóng">
+                <GameIcon name="cross" size={16} />
+              </button>
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              Thắng/Thua: <strong>{stats.wins}/{stats.losses}</strong> · Chuỗi cao nhất: <strong>{stats.bestStreak}</strong>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+              {MEDAL_META.map((m) => {
+                const unlocked = stats.medals.includes(m.id);
+                return (
+                  <div
+                    key={m.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: 9,
+                      borderRadius: 10,
+                      background: 'var(--surface-card)',
+                      border: `1px solid ${unlocked ? 'var(--gold)' : 'var(--border)'}`,
+                      opacity: unlocked ? 1 : 0.55,
+                    }}
+                  >
+                    <GameIcon name={m.icon} size={22} />
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontSize: 13, fontWeight: 800, color: unlocked ? 'var(--gold)' : 'var(--text)' }}>
+                        {m.label}
+                      </div>
+                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{m.desc}</div>
+                    </div>
+                    {unlocked && <GameIcon name="checkmark" size={16} />}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
       )}
     </div>

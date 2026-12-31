@@ -136,8 +136,6 @@ wss.on('connection', (ws) => {
         return;
       }
       roomManager.bindSocket(ws, room.roomId);
-      // Send sanitized initial state directly via reconnect path
-      room.reconnect(joined.sessionToken, ws);
       return;
     }
 

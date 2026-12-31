@@ -47,6 +47,7 @@ class AudioManagerImpl {
   private buffers = new Map<SfxId, AudioBuffer>();
   private loading = new Map<SfxId, Promise<AudioBuffer | null>>();
   private activeSources = new Set<AudioBufferSourceNode>();
+  private clackTimers = new Set<ReturnType<typeof setTimeout>>();
   private lastPlayed = new Map<SfxId, number>();
   private unlocked = false;
   public sfxMuted = false;
@@ -68,13 +69,20 @@ class AudioManagerImpl {
     const unlock = () => {
       this.unlock();
     };
+    const onVisibility = () => {
+      if (!document.hidden && this.ctx && this.ctx.state !== 'running') {
+        this.ctx.resume().catch(() => {});
+      }
+    };
     window.addEventListener('pointerdown', unlock, { passive: true, once: false });
     window.addEventListener('touchend', unlock, { passive: true, once: false });
     window.addEventListener('click', unlock, { passive: true, once: false });
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('pointerdown', unlock);
       window.removeEventListener('touchend', unlock);
       window.removeEventListener('click', unlock);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }
 
@@ -85,7 +93,7 @@ class AudioManagerImpl {
       if (!AudioCtx) return;
       this.ctx = new AudioCtx();
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state !== 'running') {
       this.ctx.resume().catch(() => {});
     }
     if (!this.unlocked && this.ctx) {
@@ -191,14 +199,16 @@ class AudioManagerImpl {
 
   public playSpiralClacks(count: number): void {
     if (this.sfxMuted || typeof window === 'undefined') return;
-    const steps = Math.min(6, Math.max(1, count));
+    const steps = Math.min(8, Math.max(1, count));
     for (let i = 0; i < steps; i++) {
-      setTimeout(() => {
+      const tid = setTimeout(() => {
+        this.clackTimers.delete(tid);
         this.play(i % 2 === 0 ? 'gem_select_1' : 'gem_select_2', {
           volume: 0.45,
-          playbackRate: 0.88 + i * 0.08,
+          playbackRate: 0.85 + i * 0.08,
         });
-      }, i * 55);
+      }, i * 50);
+      this.clackTimers.add(tid);
     }
   }
 
@@ -236,6 +246,10 @@ class AudioManagerImpl {
   }
 
   public disposeMatch(): void {
+    for (const tid of this.clackTimers) {
+      clearTimeout(tid);
+    }
+    this.clackTimers.clear();
     for (const src of this.activeSources) {
       try {
         src.stop();

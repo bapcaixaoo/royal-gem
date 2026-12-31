@@ -6,6 +6,7 @@ import {
   createInitialState,
   otherSeat,
   pickSafeFallbackAction,
+  sanitizeEventsForSeat,
   sanitizeStateForSeat,
   type EmoteId,
   type GameAction,
@@ -192,7 +193,7 @@ export class DuelRoom {
         this.send(slot.socket, {
           type: 'STATE_SYNC',
           state: sanitizeStateForSeat(this.state, s),
-          events,
+          events: sanitizeEventsForSeat(events, s),
           waitingForOpponent: waiting,
           turnDeadlineMs: this.turnDeadlineMs,
         });
@@ -219,10 +220,22 @@ export class DuelRoom {
   private handleTurnTimeout(): void {
     if (!this.state || this.state.phase === 'GAME_OVER') return;
     try {
-      const fallback = pickSafeFallbackAction(this.state);
-      const result = applyAction(this.state, fallback);
-      this.state = result.state;
-      this.eventHistory.push(...result.events);
+      const timedOutSeat = this.state.activeSeat;
+      const collectedEvents: GameEvent[] = [];
+
+      // Keep resolving any sub-phases on the timed-out player's turn (up to 8 safety steps)
+      for (let step = 0; step < 8; step++) {
+        if (!this.state || this.state.phase === 'GAME_OVER') break;
+        const fallback = pickSafeFallbackAction(this.state);
+        const result = applyAction(this.state, fallback);
+        this.state = result.state;
+        collectedEvents.push(...result.events);
+        if (this.state.activeSeat !== timedOutSeat || this.state.phase === 'MAIN_ACTION') {
+          break;
+        }
+      }
+
+      this.eventHistory.push(...collectedEvents);
       if (this.eventHistory.length > 40) {
         this.eventHistory.splice(0, this.eventHistory.length - 40);
       }
@@ -237,7 +250,7 @@ export class DuelRoom {
         this.restartTurnTimer();
         this.scheduleTtl(20 * 60_000);
       }
-      this.broadcastState(result.events);
+      this.broadcastState(collectedEvents);
     } catch {
       // Ignore rare timeout errors if state already ended
     }
@@ -268,15 +281,35 @@ export class DuelRoom {
     this.restartTurnTimer();
     this.scheduleTtl(20 * 60_000); // Active stalled TTL 20 min
 
-    // Notify host and guest
+    // Send ROOM_JOINED directly to guest (no duplicate STATE_SYNC before ROOM_JOINED)
+    if (socket) {
+      this.send(socket, {
+        type: 'ROOM_JOINED',
+        roomId: this.roomId,
+        seat: 1,
+        sessionToken: token,
+        timerSeconds: this.timerSeconds,
+        waitingForOpponent: false,
+        state: sanitizeStateForSeat(this.state, 1),
+        turnDeadlineMs: this.turnDeadlineMs,
+      });
+    }
+
+    // Notify host
     const host = this.seats[0];
     if (host?.socket) {
       this.send(host.socket, {
         type: 'OPPONENT_STATUS',
         connected: this.seats[1].connected,
       });
+      this.send(host.socket, {
+        type: 'STATE_SYNC',
+        state: sanitizeStateForSeat(this.state, 0),
+        events: [],
+        waitingForOpponent: false,
+        turnDeadlineMs: this.turnDeadlineMs,
+      });
     }
-    this.broadcastState([]);
 
     return { seat: 1, sessionToken: token };
   }

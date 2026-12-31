@@ -7,6 +7,7 @@ import {
   getValidNextGemCells,
   posKey,
   samePos,
+  totalGemCount,
   validateGemLine,
   willTriggerPrivilegePenalty,
   type CardTier,
@@ -23,9 +24,11 @@ export function GemBoard5x5({ className = '' }: { className?: string }) {
     publicState,
     mySeat,
     mode,
+    hintEnabled,
     selectedPositions,
     privilegeMode,
     reserveTarget,
+    inspectedCard,
     wishlistCardId,
     toggleSelectGem,
     clearSelection,
@@ -36,9 +39,11 @@ export function GemBoard5x5({ className = '' }: { className?: string }) {
       publicState: s.publicState,
       mySeat: s.mySeat,
       mode: s.mode,
+      hintEnabled: s.hintEnabled,
       selectedPositions: s.selectedPositions,
       privilegeMode: s.privilegeMode,
       reserveTarget: s.reserveTarget,
+      inspectedCard: s.inspectedCard,
       wishlistCardId: s.wishlistCardId,
       toggleSelectGem: s.toggleSelectGem,
       clearSelection: s.clearSelection,
@@ -52,21 +57,24 @@ export function GemBoard5x5({ className = '' }: { className?: string }) {
 
   const viewerSeat = mode === 'local' ? publicState?.activeSeat ?? 0 : mySeat;
 
-  // Compute wishlist missing gem colors to highlight dots on the board
-  const wishlistColors = useMemo(() => {
+  // Smart Gem Radar: highlight missing gem colors for the currently inspected OR pinned card
+  const radarCardId = inspectedCard?.card.id ?? wishlistCardId;
+  const radarColors = useMemo(() => {
     const set = new Set<GemType>();
-    if (!publicState || !wishlistCardId) return set;
+    if (!publicState || !radarCardId) return set;
     const me = publicState.players[viewerSeat];
-    let card = null;
-    for (const tier of [1, 2, 3] as CardTier[]) {
-      const found = publicState.market[tier].find((c) => c.id === wishlistCardId);
-      if (found) {
-        card = found;
-        break;
+    let card = inspectedCard?.card ?? null;
+    if (!card) {
+      for (const tier of [1, 2, 3] as CardTier[]) {
+        const found = publicState.market[tier].find((c) => c.id === radarCardId);
+        if (found) {
+          card = found;
+          break;
+        }
       }
     }
     if (!card) {
-      const res = me.reserved.find((r) => !('hidden' in r) && r.card.id === wishlistCardId);
+      const res = me.reserved.find((r) => !('hidden' in r) && r.card.id === radarCardId);
       if (res && !('hidden' in res)) card = res.card;
     }
     if (!card) return set;
@@ -75,7 +83,7 @@ export function GemBoard5x5({ className = '' }: { className?: string }) {
       if (pay.missing[g] > 0) set.add(g);
     }
     return set;
-  }, [publicState, wishlistCardId, viewerSeat]);
+  }, [publicState, radarCardId, inspectedCard, viewerSeat]);
 
   const spiralIndexMap = useMemo(() => {
     const m = new Map<string, number>();
@@ -85,6 +93,7 @@ export function GemBoard5x5({ className = '' }: { className?: string }) {
 
   if (!publicState) return null;
 
+  const me = publicState.players[viewerSeat];
   const isMyTurn = publicState.activeSeat === viewerSeat;
   const isTakeMatching = publicState.phase === 'RESOLVE_TAKE_MATCHING';
   const matchColor =
@@ -103,7 +112,23 @@ export function GemBoard5x5({ className = '' }: { className?: string }) {
       ? willTriggerPrivilegePenalty(publicState.board, selectedPositions)
       : false;
 
+  const excessAfterTake =
+    selectedPositions.length > 0 && lineCheck.valid
+      ? Math.max(0, totalGemCount(me.gems) + selectedPositions.length - 10)
+      : 0;
+
   const refillSet = new Set(publicState.lastRefillPositions.map(posKey));
+  const lastActionSet = new Set(publicState.lastActionCells.map(posKey));
+
+  const showBeginnerTip =
+    mode === 'bot' &&
+    hintEnabled &&
+    isMyTurn &&
+    publicState.phase === 'MAIN_ACTION' &&
+    publicState.turnNumber <= 4 &&
+    selectedPositions.length === 0 &&
+    !privilegeMode &&
+    !reserveTarget;
 
   function handlePointerDown(pos: GridPos, e: React.PointerEvent) {
     if (!isMyTurn) return;
@@ -113,7 +138,11 @@ export function GemBoard5x5({ className = '' }: { className?: string }) {
     }
     draggingRef.current = true;
     visitedRef.current = new Set([posKey(pos)]);
-    (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
+    try {
+      (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
+    } catch {
+      // Safe fallback for iOS Safari / WebKit
+    }
     toggleSelectGem(pos);
   }
 
@@ -141,6 +170,18 @@ export function GemBoard5x5({ className = '' }: { className?: string }) {
 
   return (
     <div className={`board-pane ${className}`.trim()}>
+      {/* Smart Beginner Tip (Turns 1-2 only, auto-hides) */}
+      {showBeginnerTip && (
+        <div className="beginner-tip">
+          <GameIcon name="emote_idea" size={14} />
+          <span>
+            {publicState.turnNumber <= 2
+              ? 'Mẹo: Chạm hoặc vuốt chọn 2-3 viên thẳng hàng liền kề (tránh 3 cùng màu).'
+              : 'Mẹo: Chạm 1 thẻ bài để xem Radar viên ngọc đang thiếu ngay trên bảng!'}
+          </span>
+        </div>
+      )}
+
       {/* Contextual hint/confirm strip above board */}
       {reserveTarget && (
         <div className="context-bar info">
@@ -188,6 +229,7 @@ export function GemBoard5x5({ className = '' }: { className?: string }) {
             const isGoldTarget = Boolean(reserveTarget && gem === 'gold');
             const isPrivTarget = Boolean(privilegeMode && gem && gem !== 'gold');
             const isMatchTarget = Boolean(isTakeMatching && gem === matchColor);
+            const isLastAction = lastActionSet.has(key);
             const shouldDim =
               gem !== null &&
               ((reserveTarget && gem !== 'gold') ||
@@ -210,7 +252,7 @@ export function GemBoard5x5({ className = '' }: { className?: string }) {
                 data-c={c}
                 disabled={!isMyTurn || gem === null}
                 onPointerDown={(e) => handlePointerDown(pos, e)}
-                style={isRefill ? { animationDelay: `${spiralOrderIdx * 22}ms` } : undefined}
+                style={isRefill ? { animationDelay: `${spiralOrderIdx * 24}ms` } : undefined}
                 className={[
                   'gem-cell',
                   gem === null ? 'empty' : '',
@@ -218,6 +260,7 @@ export function GemBoard5x5({ className = '' }: { className?: string }) {
                   isValidNext || isMatchTarget ? 'valid-next' : '',
                   isGoldTarget ? 'gold-target' : '',
                   isPrivTarget ? 'priv-target' : '',
+                  isLastAction && !isSelected ? 'last-action-cell' : '',
                   shouldDim ? 'dimmed' : '',
                   isRefill ? 'refill-pop' : '',
                 ]
@@ -229,7 +272,7 @@ export function GemBoard5x5({ className = '' }: { className?: string }) {
                   <GemToken
                     gem={gem}
                     size={42}
-                    showWishlistDot={wishlistColors.has(gem)}
+                    showWishlistDot={radarColors.has(gem)}
                   />
                 )}
                 {isSelected && <span className="gem-order-num">{selIdx + 1}</span>}
@@ -239,18 +282,24 @@ export function GemBoard5x5({ className = '' }: { className?: string }) {
         )}
       </div>
 
-      {/* Selection confirm / penalty warning bar */}
+      {/* Selection confirm / penalty & over-cap warning bar */}
       {selectedPositions.length > 0 && !privilegeMode && !reserveTarget && (
-        <div className={`context-bar ${willPenalize ? 'warn' : ''}`}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
-            {willPenalize ? (
-              <>
-                <GameIcon name="warning" size={16} />
-                <span style={{ fontSize: 11 }}>Sẽ tặng Cuộn cho đối thủ!</span>
-              </>
-            ) : !lineCheck.valid ? (
+        <div className={`context-bar ${willPenalize || excessAfterTake > 0 ? 'warn' : ''}`}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+            {willPenalize && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11 }}>
+                <GameIcon name="warning" size={14} /> Sẽ tặng Cuộn cho đối thủ!
+              </span>
+            )}
+            {excessAfterTake > 0 && (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11 }}>
+                <GameIcon name="pouch" size={13} /> Vượt 10 ngọc (phải trả {excessAfterTake} viên)
+              </span>
+            )}
+            {!willPenalize && excessAfterTake === 0 && !lineCheck.valid && (
               <span style={{ color: 'var(--danger)', fontSize: 11 }}>{lineCheck.reason}</span>
-            ) : (
+            )}
+            {!willPenalize && excessAfterTake === 0 && lineCheck.valid && (
               <span>Đã chọn {selectedPositions.length} viên</span>
             )}
           </div>

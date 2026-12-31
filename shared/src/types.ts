@@ -115,6 +115,31 @@ export type PendingEffect =
   | { type: 'take_matching_gem'; color: RegularGem }
   | { type: 'steal_gem' };
 
+export interface PlayerMatchStats {
+  cardsBought: number;
+  privilegesUsed: number;
+  gemsTaken: number;
+  steals: number;
+  extraTurns: number;
+  royalsClaimed: number;
+  refills: number;
+}
+
+export interface PuzzleDef {
+  id: string;
+  number: number;
+  title: string;
+  subtitle: string;
+  difficulty: 'Cơ bản' | 'Trung cấp' | 'Cao thủ';
+  concept: string;
+  maxPlayerTurns: number;
+  goalText: string;
+  hintText: string;
+  initialState: GameState;
+  solution: GameAction[];
+  opponentScript?: GameAction[];
+}
+
 export interface GameState {
   seed: number;
   rngState: number;
@@ -136,6 +161,9 @@ export interface GameState {
   winReasons: WinReason[];
   isDraw: boolean;
   lastRefillPositions: GridPos[];
+  lastActionCells: GridPos[];
+  newlyRevealedCardIds: string[];
+  matchStats: [PlayerMatchStats, PlayerMatchStats];
   freeRefillCount: number;
   moveCount: number;
   threatNotified: [string[], string[]];
@@ -160,6 +188,9 @@ export interface PublicGameState {
   winReasons: WinReason[];
   isDraw: boolean;
   lastRefillPositions: GridPos[];
+  lastActionCells: GridPos[];
+  newlyRevealedCardIds: string[];
+  matchStats: [PlayerMatchStats, PlayerMatchStats];
 }
 
 export type GameAction =

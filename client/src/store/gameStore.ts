@@ -1,9 +1,12 @@
 import { create } from 'zustand';
 import {
+  TACTICAL_PUZZLES,
   applyAction,
   chooseAiAction,
+  cloneState,
   createInitialState,
   findGemsOfType,
+  getPuzzleById,
   sanitizeStateForSeat,
   type AiDifficulty,
   type CardDef,
@@ -23,11 +26,16 @@ import { vfxEngine } from '../vfx/Vfx2DEngine';
 import { WsClient, loadSavedSession, saveSession } from '../net/wsClient';
 
 export type AppScreen = 'lobby' | 'game';
-export type GameMode = 'bot' | 'local' | 'online';
+export type GameMode = 'bot' | 'local' | 'online' | 'puzzle';
 
 export interface MoveLogEntry {
   id: number;
   text: string;
+}
+
+export interface HeadToHeadRecord {
+  w: number;
+  l: number;
 }
 
 export interface PlayerStats {
@@ -35,32 +43,100 @@ export interface PlayerStats {
   losses: number;
   streak: number;
   bestStreak: number;
+  headToHead: {
+    botEasy: HeadToHeadRecord;
+    botMedium: HeadToHeadRecord;
+    botHard: HeadToHeadRecord;
+    online: HeadToHeadRecord;
+  };
+  medals: string[];
 }
 
-const STATS_KEY = 'rgd_stats_v1';
+const STATS_KEY_V2 = 'rgd_stats_v2';
+const STATS_KEY_V1 = 'rgd_stats_v1';
+const PUZZLES_SOLVED_KEY = 'rgd_puzzles_solved_v1';
 const INTRO_KEY = 'rgd_intro_seen_v1';
 
+function createDefaultStats(): PlayerStats {
+  return {
+    wins: 0,
+    losses: 0,
+    streak: 0,
+    bestStreak: 0,
+    headToHead: {
+      botEasy: { w: 0, l: 0 },
+      botMedium: { w: 0, l: 0 },
+      botHard: { w: 0, l: 0 },
+      online: { w: 0, l: 0 },
+    },
+    medals: [],
+  };
+}
+
 function loadStats(): PlayerStats {
-  if (typeof window === 'undefined') return { wins: 0, losses: 0, streak: 0, bestStreak: 0 };
+  if (typeof window === 'undefined') return createDefaultStats();
   try {
-    const raw = window.localStorage.getItem(STATS_KEY);
-    if (!raw) return { wins: 0, losses: 0, streak: 0, bestStreak: 0 };
-    const p = JSON.parse(raw) as Partial<PlayerStats>;
-    return {
-      wins: Number(p.wins) || 0,
-      losses: Number(p.losses) || 0,
-      streak: Number(p.streak) || 0,
-      bestStreak: Number(p.bestStreak) || 0,
-    };
+    const rawV2 = window.localStorage.getItem(STATS_KEY_V2);
+    if (rawV2) {
+      const p = JSON.parse(rawV2) as Partial<PlayerStats>;
+      const def = createDefaultStats();
+      return {
+        wins: Number(p.wins) || 0,
+        losses: Number(p.losses) || 0,
+        streak: Number(p.streak) || 0,
+        bestStreak: Number(p.bestStreak) || 0,
+        headToHead: {
+          botEasy: p.headToHead?.botEasy ?? def.headToHead.botEasy,
+          botMedium: p.headToHead?.botMedium ?? def.headToHead.botMedium,
+          botHard: p.headToHead?.botHard ?? def.headToHead.botHard,
+          online: p.headToHead?.online ?? def.headToHead.online,
+        },
+        medals: Array.isArray(p.medals) ? p.medals : [],
+      };
+    }
+    const rawV1 = window.localStorage.getItem(STATS_KEY_V1);
+    if (rawV1) {
+      const p = JSON.parse(rawV1) as Partial<PlayerStats>;
+      const def = createDefaultStats();
+      return {
+        ...def,
+        wins: Number(p.wins) || 0,
+        losses: Number(p.losses) || 0,
+        streak: Number(p.streak) || 0,
+        bestStreak: Number(p.bestStreak) || 0,
+      };
+    }
   } catch {
-    return { wins: 0, losses: 0, streak: 0, bestStreak: 0 };
+    // ignore storage errors
   }
+  return createDefaultStats();
 }
 
 function saveStats(stats: PlayerStats): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+    window.localStorage.setItem(STATS_KEY_V2, JSON.stringify(stats));
+  } catch {
+    // ignore
+  }
+}
+
+function loadSolvedPuzzles(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(PUZZLES_SOLVED_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveSolvedPuzzles(ids: string[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(PUZZLES_SOLVED_KEY, JSON.stringify(ids));
   } catch {
     // ignore
   }
@@ -85,8 +161,7 @@ export function markIntroSeen(): void {
 }
 
 function formatEventLog(ev: GameEvent, state: PublicGameState | null): string | null {
-  const actor =
-    'seat' in ev ? state?.players[ev.seat]?.name ?? `P${ev.seat + 1}` : '';
+  const actor = 'seat' in ev ? state?.players[ev.seat]?.name ?? `P${ev.seat + 1}` : '';
   switch (ev.type) {
     case 'TAKE_GEMS': {
       const names = ev.gems.map((g) => GEM_META[g].short).join('+');
@@ -101,7 +176,7 @@ function formatEventLog(ev: GameEvent, state: PublicGameState | null): string | 
     case 'RESERVE_CARD':
       return `${actor} giữ 1 thẻ C${ev.tier} (+1 Vàng)`;
     case 'BUY_CARD':
-      return `${actor} mua thẻ C${ev.tier} (+${ev.points}Đ ${ev.crowns > 0 ? ev.crowns + 'VM' : ''})`;
+      return `${actor} mua thẻ C${ev.tier} (+${ev.points}Đ${ev.crowns > 0 ? ' ' + ev.crowns + 'VM' : ''})`;
     case 'ROYAL_CLAIM':
       return `${actor} nhận ${ev.name}`;
     case 'STEAL_GEM':
@@ -121,6 +196,7 @@ function formatEventLog(ev: GameEvent, state: PublicGameState | null): string | 
 
 let aiTimer: ReturnType<typeof setTimeout> | null = null;
 let emoteTimer: ReturnType<typeof setTimeout> | null = null;
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
 let wsClient: WsClient | null = null;
 let logSeq = 1;
 
@@ -131,23 +207,42 @@ function clearAiTimer(): void {
   }
 }
 
-function triggerEventFeedback(events: GameEvent[], state: PublicGameState | null, mySeat: SeatIndex | null): void {
+function triggerEventFeedback(
+  events: GameEvent[],
+  state: PublicGameState | null,
+  mySeat: SeatIndex | null
+): void {
   for (const ev of events) {
+    const isMe = mySeat === null || ('seat' in ev && ev.seat === mySeat);
+    const destTarget = isMe ? 'my-gems' : 'opp-gems';
+
     if (ev.type === 'TAKE_GEMS') {
-      audioManager.play('gem_take', { volume: 0.6 });
+      audioManager.play('gem_take', { volume: 0.62 });
       audioManager.vibrate(15);
-      vfxEngine.spawnSprite('gem_pickup', undefined, undefined, 1.8);
+      vfxEngine.spawnGemFlightFromBoard(ev.positions, ev.gems, destTarget);
+      const lastPos = ev.positions[ev.positions.length - 1];
+      if (lastPos) {
+        vfxEngine.spawnSpriteAtCell('gem_pickup', lastPos, 1.75);
+      } else {
+        vfxEngine.spawnSprite('gem_pickup', undefined, undefined, 1.75);
+      }
     } else if (ev.type === 'USE_PRIVILEGE') {
       audioManager.play('privilege_use');
-      vfxEngine.spawnSprite('privilege_use', undefined, undefined, 1.8);
+      vfxEngine.spawnGemFlightFromBoard([ev.pos], [ev.gem], destTarget);
+      vfxEngine.spawnSpriteAtCell('privilege_use', ev.pos, 1.8);
+    } else if (ev.type === 'TAKE_MATCHING') {
+      audioManager.play('gem_take', { volume: 0.55, playbackRate: 1.15 });
+      vfxEngine.spawnGemFlightFromBoard([ev.pos], [ev.color], destTarget);
+      vfxEngine.spawnSpriteAtCell('gem_pickup', ev.pos, 1.8);
     } else if (ev.type === 'REFILL_BOARD' || ev.type === 'FREE_REFILL') {
       audioManager.playSpiralClacks(ev.filledPositions.length);
-      vfxEngine.spawnSprite('board_refill', undefined, undefined, 2.0);
+      vfxEngine.spawnSprite('board_refill', undefined, undefined, 2.05);
     } else if (ev.type === 'RESERVE_CARD') {
       audioManager.play('card_reserve');
-      vfxEngine.spawnSprite('card_reveal', undefined, undefined, 1.7);
+      vfxEngine.spawnGemFlightFromBoard([ev.goldPos], ['gold'], destTarget);
+      vfxEngine.spawnSpriteAtCell('card_reveal', ev.goldPos, 1.75);
     } else if (ev.type === 'BUY_CARD') {
-      audioManager.play('card_buy', { volume: 0.75 });
+      audioManager.play('card_buy', { volume: 0.78 });
       audioManager.vibrate([18, 30, 18]);
       const spriteId =
         ev.bonus === 'ruby'
@@ -161,17 +256,54 @@ function triggerEventFeedback(events: GameEvent[], state: PublicGameState | null
           : ev.bonus === 'onyx'
           ? 'buy_onyx'
           : 'card_reveal';
-      vfxEngine.spawnSprite(spriteId, undefined, undefined, 2.1);
+      vfxEngine.spawnSprite(spriteId, undefined, undefined, ev.tier >= 2 ? 2.3 : 1.9);
+      if (ev.tier >= 2) {
+        vfxEngine.spawnBurst(
+          typeof window !== 'undefined' ? window.innerWidth * 0.5 : 180,
+          typeof window !== 'undefined' ? window.innerHeight * 0.36 : 260,
+          ev.bonus === 'copy_color' ? '#E879F9' : '#FACC15',
+          ev.tier === 3 ? 22 : 14
+        );
+      }
     } else if (ev.type === 'ROYAL_CLAIM') {
-      audioManager.play('royal_claim', { volume: 0.8 });
+      audioManager.play('royal_claim', { volume: 0.85 });
       audioManager.vibrate([25, 40, 25]);
-      vfxEngine.spawnSprite('royal_claim', undefined, undefined, 2.2);
+      vfxEngine.spawnSprite('royal_claim', undefined, undefined, 2.35);
+      vfxEngine.spawnBurst(
+        typeof window !== 'undefined' ? window.innerWidth * 0.5 : 180,
+        typeof window !== 'undefined' ? window.innerHeight * 0.35 : 260,
+        '#FACC15',
+        20
+      );
     } else if (ev.type === 'GRANT_PRIVILEGE') {
       audioManager.play('privilege_gain', { volume: 0.65 });
+      if (ev.stolenFrom !== null) {
+        vfxEngine.spawnBurst(
+          typeof window !== 'undefined' ? window.innerWidth * 0.5 : 180,
+          typeof window !== 'undefined' ? window.innerHeight * 0.25 : 180,
+          '#38BDF8',
+          14
+        );
+      }
     } else if (ev.type === 'STEAL_GEM') {
-      audioManager.play('steal_gem', { volume: 0.7 });
+      audioManager.play('steal_gem', { volume: 0.72 });
+      const fromTarget = isMe ? 'opp-gems' : 'my-gems';
+      vfxEngine.spawnTargetFlight(ev.gem, fromTarget, destTarget);
+      vfxEngine.spawnBurst(
+        typeof window !== 'undefined' ? window.innerWidth * 0.5 : 180,
+        typeof window !== 'undefined' ? window.innerHeight * 0.22 : 160,
+        '#F59E0B',
+        12
+      );
     } else if (ev.type === 'EXTRA_TURN') {
-      audioManager.play('extra_turn', { volume: 0.7 });
+      audioManager.play('extra_turn', { volume: 0.78 });
+      vfxEngine.spawnSprite('victory_stars', undefined, undefined, 1.8);
+      vfxEngine.spawnBurst(
+        typeof window !== 'undefined' ? window.innerWidth * 0.5 : 180,
+        typeof window !== 'undefined' ? window.innerHeight * 0.45 : 320,
+        '#2DD4BF',
+        16
+      );
     } else if (ev.type === 'GAME_OVER') {
       const won = !ev.isDraw && (mySeat === null || ev.winnerSeat === mySeat);
       audioManager.play(won ? 'match_win' : 'match_lose', { volume: 0.75 });
@@ -198,6 +330,7 @@ interface GameStoreState {
 
   localState: GameState | null;
   publicState: PublicGameState | null;
+  undoStack: GameState[];
   selectedPositions: GridPos[];
   privilegeMode: boolean;
   reserveTarget: { cardId?: string; deckTier?: CardTier } | null;
@@ -210,10 +343,22 @@ interface GameStoreState {
   lastActiveSeat: SeatIndex;
   showIntro: boolean;
   showOpponentDrawer: boolean;
+  showRoyalDrawer: boolean;
   showEmotePicker: boolean;
   showLogPanel: boolean;
+  showPuzzleList: boolean;
+  showMedalsModal: boolean;
   mobileTab: 'board' | 'market';
   stats: PlayerStats;
+  newlyUnlockedMedals: string[];
+
+  activePuzzleId: string | null;
+  puzzleTurnsUsed: number;
+  puzzleOppStep: number;
+  puzzleFailed: boolean;
+  puzzleShowHint: boolean;
+  puzzleSolvedIds: string[];
+
   sfxMuted: boolean;
   bgmMuted: boolean;
 
@@ -224,10 +369,15 @@ interface GameStoreState {
   setMobileTab: (tab: 'board' | 'market') => void;
   setShowIntro: (show: boolean) => void;
   setShowOpponentDrawer: (show: boolean) => void;
+  setShowRoyalDrawer: (show: boolean) => void;
   setShowEmotePicker: (show: boolean) => void;
   setShowLogPanel: (show: boolean) => void;
+  setShowPuzzleList: (show: boolean) => void;
+  setShowMedalsModal: (show: boolean) => void;
+  setPuzzleShowHint: (show: boolean) => void;
   setInspectedCard: (item: { card: CardDef; fromReserved: boolean } | null) => void;
   toggleWishlist: (cardId: string) => void;
+  pinWishlistAndShowBoard: (cardId: string) => void;
   toggleSfxMute: () => void;
   toggleBgmMute: () => void;
   clearError: () => void;
@@ -235,6 +385,10 @@ interface GameStoreState {
 
   startBotGame: (difficulty?: AiDifficulty) => void;
   startLocalGame: () => void;
+  startPuzzle: (puzzleId: string) => void;
+  restartPuzzle: () => void;
+  nextPuzzle: () => void;
+  undoLastTurn: () => void;
   createOnlineRoom: (timerSeconds?: TurnTimerSeconds) => Promise<void>;
   joinOnlineRoom: (roomId: string) => Promise<void>;
   resumeOnlineIfPossible: (urlRoomId?: string) => void;
@@ -255,25 +409,68 @@ interface GameStoreState {
 }
 
 export const useGameStore = create<GameStoreState>((set, get) => {
-  function recordGameOverStats(state: PublicGameState, mySeat: SeatIndex, mode: GameMode): void {
-    if (state.phase !== 'GAME_OVER' || state.isDraw || mode === 'local') return;
+  function unlockMedals(candidateIds: string[]): void {
+    const prev = get().stats;
+    const newly: string[] = [];
+    const nextMedals = prev.medals.slice();
+    for (const id of candidateIds) {
+      if (!nextMedals.includes(id)) {
+        nextMedals.push(id);
+        newly.push(id);
+      }
+    }
+    if (newly.length > 0) {
+      const next = { ...prev, medals: nextMedals };
+      saveStats(next);
+      set({ stats: next, newlyUnlockedMedals: [...get().newlyUnlockedMedals, ...newly] });
+    }
+  }
+
+  function recordGameOverStats(
+    state: PublicGameState,
+    mySeat: SeatIndex,
+    mode: GameMode
+  ): void {
+    if (state.phase !== 'GAME_OVER' || state.isDraw || mode === 'local' || mode === 'puzzle') return;
     const prev = get().stats;
     const won = state.winnerSeat === mySeat;
-    const next: PlayerStats = won
-      ? {
-          wins: prev.wins + 1,
-          losses: prev.losses,
-          streak: prev.streak + 1,
-          bestStreak: Math.max(prev.bestStreak, prev.streak + 1),
-        }
-      : {
-          wins: prev.wins,
-          losses: prev.losses + 1,
-          streak: 0,
-          bestStreak: prev.bestStreak,
-        };
+    const h2hKey =
+      mode === 'online'
+        ? 'online'
+        : get().difficulty === 'easy'
+        ? 'botEasy'
+        : get().difficulty === 'medium'
+        ? 'botMedium'
+        : 'botHard';
+
+    const nextH2h = {
+      ...prev.headToHead,
+      [h2hKey]: {
+        w: prev.headToHead[h2hKey].w + (won ? 1 : 0),
+        l: prev.headToHead[h2hKey].l + (won ? 0 : 1),
+      },
+    };
+    const nextStreak = won ? prev.streak + 1 : 0;
+    const next: PlayerStats = {
+      wins: prev.wins + (won ? 1 : 0),
+      losses: prev.losses + (won ? 0 : 1),
+      streak: nextStreak,
+      bestStreak: Math.max(prev.bestStreak, nextStreak),
+      headToHead: nextH2h,
+      medals: prev.medals.slice(),
+    };
     saveStats(next);
-    set({ stats: next });
+    set({ stats: next, newlyUnlockedMedals: [] });
+
+    if (won) {
+      const toUnlock: string[] = ['first_win'];
+      if (state.winReasons.includes('PRESTIGE')) toUnlock.push('prestige_master');
+      if (state.winReasons.includes('CROWNS')) toUnlock.push('crown_king');
+      if (state.winReasons.includes('MONOCHROME')) toUnlock.push('mono_pure');
+      if (nextStreak >= 3) toUnlock.push('streak_3');
+      if (mode === 'bot' && get().difficulty === 'hard') toUnlock.push('hard_slayer');
+      unlockMedals(toUnlock);
+    }
   }
 
   function appendLogs(events: GameEvent[], state: PublicGameState | null): void {
@@ -291,7 +488,9 @@ export const useGameStore = create<GameStoreState>((set, get) => {
   function showErrorToast(msg: string): void {
     audioManager.play('ui_error', { volume: 0.55 });
     set({ toastError: msg });
-    setTimeout(() => {
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastTimer = null;
       if (get().toastError === msg) set({ toastError: null });
     }, 2800);
   }
@@ -299,8 +498,27 @@ export const useGameStore = create<GameStoreState>((set, get) => {
   function scheduleBotIfNeeded(): void {
     clearAiTimer();
     const st = get();
-    if (st.mode !== 'bot' || !st.localState) return;
-    if (st.localState.phase === 'GAME_OVER') return;
+    if (!st.localState || st.localState.phase === 'GAME_OVER') return;
+
+    if (st.mode === 'puzzle') {
+      if (st.localState.activeSeat !== 1 || st.puzzleFailed) return;
+      const puzzle = st.activePuzzleId ? getPuzzleById(st.activePuzzleId) : null;
+      if (!puzzle) return;
+      const oppAction = puzzle.opponentScript?.[st.puzzleOppStep];
+      if (!oppAction) {
+        set({ puzzleFailed: true });
+        return;
+      }
+      aiTimer = setTimeout(() => {
+        const cur = get();
+        if (cur.mode !== 'puzzle' || !cur.localState || cur.localState.activeSeat !== 1) return;
+        set({ puzzleOppStep: cur.puzzleOppStep + 1 });
+        applyLocalAction(oppAction);
+      }, 520);
+      return;
+    }
+
+    if (st.mode !== 'bot') return;
     if (st.localState.activeSeat === st.mySeat) return;
 
     aiTimer = setTimeout(() => {
@@ -320,21 +538,70 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     const cur = get();
     if (!cur.localState) return;
     try {
-      const prevSeat = cur.localState.activeSeat;
-      const res = applyAction(cur.localState, action);
-      const viewerSeat: SeatIndex = cur.mode === 'bot' ? cur.mySeat : res.state.activeSeat;
+      const prevState = cur.localState;
+      const prevSeat = prevState.activeSeat;
+      const isHumanTurn =
+        cur.mode === 'local' ||
+        cur.mode === 'puzzle' ||
+        (cur.mode === 'bot' && prevSeat === cur.mySeat);
+
+      // Push snapshot to undoStack right before human's MAIN_ACTION (max 6)
+      let nextUndoStack = cur.undoStack;
+      if (isHumanTurn && prevState.phase === 'MAIN_ACTION' && prevSeat === (cur.mode === 'local' ? prevSeat : cur.mySeat)) {
+        nextUndoStack = [...cur.undoStack.slice(-5), cloneState(prevState)];
+      }
+
+      const res = applyAction(prevState, action);
+      const viewerSeat: SeatIndex =
+        cur.mode === 'bot' || cur.mode === 'puzzle' ? cur.mySeat : res.state.activeSeat;
       const pub = sanitizeStateForSeat(res.state, viewerSeat);
-      const seatChanged = cur.mode === 'local' && res.state.phase !== 'GAME_OVER' && res.state.activeSeat !== prevSeat;
+      const seatChanged =
+        cur.mode === 'local' &&
+        res.state.phase !== 'GAME_OVER' &&
+        res.state.activeSeat !== prevSeat;
+
+      // Puzzle turn tracking & win/fail detection
+      let nextPuzzleTurns = cur.puzzleTurnsUsed;
+      let nextPuzzleFailed = cur.puzzleFailed;
+      let nextSolvedIds = cur.puzzleSolvedIds;
+
+      if (cur.mode === 'puzzle' && cur.activePuzzleId) {
+        const puzzle = getPuzzleById(cur.activePuzzleId);
+        if (puzzle) {
+          if (res.state.phase === 'GAME_OVER') {
+            if (res.state.winnerSeat === 0) {
+              if (!nextSolvedIds.includes(puzzle.id)) {
+                nextSolvedIds = [...nextSolvedIds, puzzle.id];
+                saveSolvedPuzzles(nextSolvedIds);
+              }
+              if (nextSolvedIds.length >= TACTICAL_PUZZLES.length) {
+                unlockMedals(['puzzle_master']);
+              }
+            } else {
+              nextPuzzleFailed = true;
+            }
+          } else if (prevSeat === 0 && res.state.activeSeat === 1) {
+            nextPuzzleTurns += 1;
+            if (nextPuzzleTurns >= puzzle.maxPlayerTurns) {
+              nextPuzzleFailed = true;
+            }
+          }
+        }
+      }
 
       set({
         localState: res.state,
         publicState: pub,
+        undoStack: nextUndoStack,
         selectedPositions: [],
         privilegeMode: false,
         reserveTarget: null,
         inspectedCard: null,
         showPrivacyCurtain: seatChanged,
         lastActiveSeat: res.state.activeSeat,
+        puzzleTurnsUsed: nextPuzzleTurns,
+        puzzleFailed: nextPuzzleFailed,
+        puzzleSolvedIds: nextSolvedIds,
       });
 
       appendLogs(res.events, pub);
@@ -366,10 +633,12 @@ export const useGameStore = create<GameStoreState>((set, get) => {
             opponentConnected: !msg.waitingForOpponent,
             turnDeadlineMs: msg.turnDeadlineMs,
             publicState: msg.state,
+            undoStack: [],
             selectedPositions: [],
             privilegeMode: false,
             reserveTarget: null,
             inspectedCard: null,
+            newlyUnlockedMedals: [],
           });
           if (typeof window !== 'undefined') {
             window.history.replaceState({}, '', `/r/${msg.roomId}`);
@@ -425,6 +694,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
 
     localState: null,
     publicState: null,
+    undoStack: [],
     selectedPositions: [],
     privilegeMode: false,
     reserveTarget: null,
@@ -437,10 +707,22 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     lastActiveSeat: 0,
     showIntro: !hasSeenIntro(),
     showOpponentDrawer: false,
+    showRoyalDrawer: false,
     showEmotePicker: false,
     showLogPanel: false,
+    showPuzzleList: false,
+    showMedalsModal: false,
     mobileTab: 'board',
     stats: loadStats(),
+    newlyUnlockedMedals: [],
+
+    activePuzzleId: null,
+    puzzleTurnsUsed: 0,
+    puzzleOppStep: 0,
+    puzzleFailed: false,
+    puzzleShowHint: false,
+    puzzleSolvedIds: loadSolvedPuzzles(),
+
     sfxMuted: audioManager.sfxMuted,
     bgmMuted: audioManager.bgmMuted,
 
@@ -454,17 +736,24 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       set({ showIntro });
     },
     setShowOpponentDrawer: (showOpponentDrawer) => set({ showOpponentDrawer }),
+    setShowRoyalDrawer: (showRoyalDrawer) => set({ showRoyalDrawer }),
     setShowEmotePicker: (showEmotePicker) => set({ showEmotePicker }),
     setShowLogPanel: (showLogPanel) => set({ showLogPanel }),
+    setShowPuzzleList: (showPuzzleList) => set({ showPuzzleList }),
+    setShowMedalsModal: (showMedalsModal) => set({ showMedalsModal }),
+    setPuzzleShowHint: (puzzleShowHint) => set({ puzzleShowHint }),
     setInspectedCard: (inspectedCard) => set({ inspectedCard }),
     toggleWishlist: (cardId) =>
       set((s) => ({ wishlistCardId: s.wishlistCardId === cardId ? null : cardId })),
+    pinWishlistAndShowBoard: (cardId) =>
+      set({ wishlistCardId: cardId, inspectedCard: null, mobileTab: 'board' }),
     toggleSfxMute: () => set({ sfxMuted: audioManager.toggleSfxMute() }),
     toggleBgmMute: () => set({ bgmMuted: audioManager.toggleBgmMute() }),
     clearError: () => set({ toastError: null }),
     dismissPrivacyCurtain: () => set({ showPrivacyCurtain: false }),
 
     startBotGame: (diff) => {
+      clearAiTimer();
       const difficulty = diff ?? get().difficulty;
       const myName = get().playerName.trim() || 'Bạn';
       const botLabel =
@@ -484,6 +773,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         opponentConnected: true,
         localState: initial,
         publicState: sanitizeStateForSeat(initial, 0),
+        undoStack: [],
         selectedPositions: [],
         privilegeMode: false,
         reserveTarget: null,
@@ -491,11 +781,16 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         wishlistCardId: null,
         moveLog: [{ id: logSeq++, text: `Bắt đầu ván đấu với ${botLabel}.` }],
         showPrivacyCurtain: false,
+        showPuzzleList: false,
+        activePuzzleId: null,
+        puzzleFailed: false,
+        newlyUnlockedMedals: [],
         mobileTab: 'board',
       });
     },
 
     startLocalGame: () => {
+      clearAiTimer();
       const initial = createInitialState({
         seed: Math.floor(Math.random() * 1_000_000_000),
         playerNames: ['Người chơi 1', 'Người chơi 2'],
@@ -510,6 +805,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         opponentConnected: true,
         localState: initial,
         publicState: sanitizeStateForSeat(initial, 0),
+        undoStack: [],
         selectedPositions: [],
         privilegeMode: false,
         reserveTarget: null,
@@ -517,7 +813,85 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         wishlistCardId: null,
         moveLog: [{ id: logSeq++, text: 'Bắt đầu ván Pass & Play (P1 đi trước).' }],
         showPrivacyCurtain: false,
+        showPuzzleList: false,
+        activePuzzleId: null,
+        puzzleFailed: false,
+        newlyUnlockedMedals: [],
         mobileTab: 'board',
+      });
+    },
+
+    startPuzzle: (puzzleId) => {
+      clearAiTimer();
+      const puzzle = getPuzzleById(puzzleId);
+      if (!puzzle) return;
+      const cloned = cloneState(puzzle.initialState);
+      audioManager.play('ui_confirm');
+      set({
+        screen: 'game',
+        mode: 'puzzle',
+        mySeat: 0,
+        roomId: null,
+        waitingForOpponent: false,
+        opponentConnected: true,
+        activePuzzleId: puzzle.id,
+        puzzleTurnsUsed: 0,
+        puzzleOppStep: 0,
+        puzzleFailed: false,
+        puzzleShowHint: false,
+        showPuzzleList: false,
+        localState: cloned,
+        publicState: sanitizeStateForSeat(cloned, 0),
+        undoStack: [],
+        selectedPositions: [],
+        privilegeMode: false,
+        reserveTarget: null,
+        inspectedCard: null,
+        wishlistCardId: null,
+        moveLog: [{ id: logSeq++, text: `Màn ${puzzle.number}: ${puzzle.title}` }],
+        showPrivacyCurtain: false,
+        newlyUnlockedMedals: [],
+        mobileTab: 'market',
+      });
+    },
+
+    restartPuzzle: () => {
+      const id = get().activePuzzleId;
+      if (id) get().startPuzzle(id);
+    },
+
+    nextPuzzle: () => {
+      const curId = get().activePuzzleId;
+      const idx = TACTICAL_PUZZLES.findIndex((p) => p.id === curId);
+      const next = TACTICAL_PUZZLES[idx + 1];
+      if (next) {
+        get().startPuzzle(next.id);
+      } else {
+        set({ showPuzzleList: true });
+        get().backToLobby();
+      }
+    },
+
+    undoLastTurn: () => {
+      const cur = get();
+      if (cur.mode === 'online' || cur.undoStack.length === 0) return;
+      clearAiTimer();
+      const nextStack = cur.undoStack.slice(0, -1);
+      const restored = cloneState(cur.undoStack[cur.undoStack.length - 1]);
+      const viewerSeat: SeatIndex =
+        cur.mode === 'bot' || cur.mode === 'puzzle' ? cur.mySeat : restored.activeSeat;
+      audioManager.play('ui_click', { volume: 0.5, playbackRate: 0.85 });
+      set({
+        localState: restored,
+        publicState: sanitizeStateForSeat(restored, viewerSeat),
+        undoStack: nextStack,
+        selectedPositions: [],
+        privilegeMode: false,
+        reserveTarget: null,
+        inspectedCard: null,
+        puzzleFailed: false,
+        puzzleTurnsUsed: cur.mode === 'puzzle' ? Math.max(0, cur.puzzleTurnsUsed - 1) : 0,
+        moveLog: [{ id: logSeq++, text: 'Đã hoàn tác 1 bước.' }, ...cur.moveLog].slice(0, 6),
       });
     },
 
@@ -565,12 +939,15 @@ export const useGameStore = create<GameStoreState>((set, get) => {
 
     rematch: () => {
       const cur = get();
+      if (cur.mode === 'puzzle') {
+        cur.restartPuzzle();
+        return;
+      }
       if (cur.mode === 'online') {
         wsClient?.send({ type: 'REMATCH' });
         return;
       }
       if (cur.mode === 'bot') {
-        // Swap who goes first on rematch!
         const nextMySeat: SeatIndex = cur.mySeat === 0 ? 1 : 0;
         const myName = cur.playerName.trim() || 'Bạn';
         const botLabel =
@@ -584,11 +961,13 @@ export const useGameStore = create<GameStoreState>((set, get) => {
           mySeat: nextMySeat,
           localState: initial,
           publicState: sanitizeStateForSeat(initial, nextMySeat),
+          undoStack: [],
           selectedPositions: [],
           privilegeMode: false,
           reserveTarget: null,
           inspectedCard: null,
           wishlistCardId: null,
+          newlyUnlockedMedals: [],
           moveLog: [{ id: logSeq++, text: `Tái đấu! ${names[0]} đi trước.` }],
         });
         scheduleBotIfNeeded();
@@ -616,13 +995,11 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       const pub = cur.publicState;
       if (!pub) return;
 
-      // If in TAKE_MATCHING phase, clicking directly resolves
       if (pub.phase === 'RESOLVE_TAKE_MATCHING') {
         cur.submitAction({ type: 'RESOLVE_TAKE_MATCHING', pos });
         return;
       }
 
-      // If in RESERVE gold picking mode
       if (cur.reserveTarget) {
         if (pub.board[pos[0]][pos[1]] !== 'gold') {
           showErrorToast('Hãy chọn 1 viên Vàng trên bảng để giữ bài.');
@@ -637,7 +1014,6 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         return;
       }
 
-      // If in privilege mode, clicking directly uses privilege on that gem
       if (cur.privilegeMode) {
         cur.submitAction({ type: 'USE_PRIVILEGE', pos });
         return;
@@ -680,7 +1056,6 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         return;
       }
       if (golds.length === 1) {
-        // Auto-pick the single gold gem for snappy 1-tap mobile UX
         get().submitAction({
           type: 'RESERVE_CARD',
           cardId: target.cardId,
@@ -730,6 +1105,10 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         clearTimeout(emoteTimer);
         emoteTimer = null;
       }
+      if (toastTimer) {
+        clearTimeout(toastTimer);
+        toastTimer = null;
+      }
       if (wsClient) {
         wsClient.disconnect(true);
         wsClient = null;
@@ -739,6 +1118,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       set({
         localState: null,
         publicState: null,
+        undoStack: [],
         selectedPositions: [],
         privilegeMode: false,
         reserveTarget: null,
@@ -748,10 +1128,17 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         activeEmote: null,
         showPrivacyCurtain: false,
         showOpponentDrawer: false,
+        showRoyalDrawer: false,
         showEmotePicker: false,
         showLogPanel: false,
         waitingForOpponent: false,
         turnDeadlineMs: null,
+        activePuzzleId: null,
+        puzzleTurnsUsed: 0,
+        puzzleOppStep: 0,
+        puzzleFailed: false,
+        puzzleShowHint: false,
+        newlyUnlockedMedals: [],
       });
     },
 

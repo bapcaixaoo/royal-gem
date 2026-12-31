@@ -1,3 +1,5 @@
+import type { GemType, GridPos } from '@royal-gem/shared';
+
 interface VfxManifestItem {
   id: string;
   file: string;
@@ -35,16 +37,43 @@ interface ActiveParticle {
   life: number;
 }
 
+interface ActiveFlyingGem {
+  active: boolean;
+  img: HTMLImageElement | null;
+  fromX: number;
+  fromY: number;
+  ctrlX: number;
+  ctrlY: number;
+  toX: number;
+  toY: number;
+  elapsed: number;
+  delay: number;
+  duration: number;
+  size: number;
+}
+
 const MAX_SPRITES = 24;
 const MAX_PARTICLES = 90;
+const MAX_FLYING_GEMS = 18;
+const GEM_IMG_KEYS: ReadonlyArray<GemType> = [
+  'ruby',
+  'sapphire',
+  'emerald',
+  'diamond',
+  'onyx',
+  'pearl',
+  'gold',
+];
 
 export class Vfx2DEngine {
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
   private manifest = new Map<string, VfxManifestItem>();
   private images = new Map<string, HTMLImageElement>();
+  private gemImages = new Map<GemType, HTMLImageElement>();
   private sprites: ActiveSprite[] = [];
   private particles: ActiveParticle[] = [];
+  private flyingGems: ActiveFlyingGem[] = [];
   private rafId: number | null = null;
   private lastTs = 0;
   private width = 0;
@@ -78,6 +107,22 @@ export class Vfx2DEngine {
         life: 0.5,
       });
     }
+    for (let i = 0; i < MAX_FLYING_GEMS; i++) {
+      this.flyingGems.push({
+        active: false,
+        img: null,
+        fromX: 0,
+        fromY: 0,
+        ctrlX: 0,
+        ctrlY: 0,
+        toX: 0,
+        toY: 0,
+        elapsed: 0,
+        delay: 0,
+        duration: 0.42,
+        size: 30,
+      });
+    }
   }
 
   public attach(canvas: HTMLCanvasElement): void {
@@ -109,6 +154,14 @@ export class Vfx2DEngine {
   }
 
   private async loadManifest(): Promise<void> {
+    if (typeof Image !== 'undefined') {
+      for (const g of GEM_IMG_KEYS) {
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = `/assets/gems/${g}.webp`;
+        this.gemImages.set(g, img);
+      }
+    }
     if (typeof fetch === 'undefined') return;
     try {
       const res = await fetch('/assets/vfx/vfx-manifest.json');
@@ -166,6 +219,101 @@ export class Vfx2DEngine {
       spawned += 1;
     }
     if (spawned > 0) this.ensureLoop();
+  }
+
+  public spawnFlyingGem(
+    gem: GemType,
+    fromX: number,
+    fromY: number,
+    toX: number,
+    toY: number,
+    delayMs = 0
+  ): void {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    const img = this.gemImages.get(gem);
+    if (!img || !img.complete || img.naturalWidth === 0) return;
+
+    const slot = this.flyingGems.find((g) => !g.active);
+    if (!slot) return;
+
+    const midX = (fromX + toX) * 0.5;
+    const midY = Math.min(fromY, toY) - 48;
+    const curveSide = toX >= fromX ? 28 : -28;
+
+    slot.active = true;
+    slot.img = img;
+    slot.fromX = fromX;
+    slot.fromY = fromY;
+    slot.ctrlX = midX + curveSide;
+    slot.ctrlY = midY;
+    slot.toX = toX;
+    slot.toY = toY;
+    slot.elapsed = 0;
+    slot.delay = delayMs / 1000;
+    slot.duration = 0.38;
+    slot.size = 32;
+    this.ensureLoop();
+  }
+
+  public spawnGemFlightFromBoard(
+    positions: ReadonlyArray<GridPos>,
+    gems: ReadonlyArray<GemType>,
+    toTarget: 'my-gems' | 'opp-gems'
+  ): void {
+    if (typeof document === 'undefined' || !this.canvas) return;
+    const destEl = document.querySelector(`[data-dock-target="${toTarget}"]`);
+    const destRect = destEl?.getBoundingClientRect();
+    const toX = destRect ? destRect.left + destRect.width * 0.5 : this.width * 0.5;
+    const toY = destRect
+      ? destRect.top + destRect.height * 0.5
+      : toTarget === 'my-gems'
+      ? this.height - 64
+      : 32;
+
+    positions.forEach((pos, idx) => {
+      const gem = gems[idx];
+      if (!gem) return;
+      const cell = document.querySelector(`[data-r="${pos[0]}"][data-c="${pos[1]}"]`);
+      const rect = cell?.getBoundingClientRect();
+      const fromX = rect ? rect.left + rect.width * 0.5 : this.width * 0.5;
+      const fromY = rect ? rect.top + rect.height * 0.5 : this.height * 0.5;
+      this.spawnFlyingGem(gem, fromX, fromY, toX, toY, idx * 55);
+    });
+  }
+
+  public spawnTargetFlight(
+    gem: GemType,
+    fromTarget: 'my-gems' | 'opp-gems' | 'center',
+    toTarget: 'my-gems' | 'opp-gems' | 'center'
+  ): void {
+    if (typeof document === 'undefined' || !this.canvas) return;
+    const pointOf = (target: 'my-gems' | 'opp-gems' | 'center') => {
+      if (target === 'center') return { x: this.width * 0.5, y: this.height * 0.42 };
+      const el = document.querySelector(`[data-dock-target="${target}"]`);
+      const r = el?.getBoundingClientRect();
+      if (r) return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5 };
+      return {
+        x: this.width * 0.5,
+        y: target === 'my-gems' ? this.height - 64 : 32,
+      };
+    };
+    const from = pointOf(fromTarget);
+    const to = pointOf(toTarget);
+    this.spawnFlyingGem(gem, from.x, from.y, to.x, to.y, 0);
+  }
+
+  public spawnSpriteAtCell(id: string, pos: GridPos, scale = 1.75): void {
+    if (typeof document === 'undefined') {
+      this.spawnSprite(id, undefined, undefined, scale);
+      return;
+    }
+    const cell = document.querySelector(`[data-r="${pos[0]}"][data-c="${pos[1]}"]`);
+    const rect = cell?.getBoundingClientRect();
+    if (rect) {
+      this.spawnSprite(id, rect.left + rect.width * 0.5, rect.top + rect.height * 0.5, scale);
+    } else {
+      this.spawnSprite(id, undefined, undefined, scale);
+    }
   }
 
   public spawnVictoryShow(): void {
@@ -259,6 +407,37 @@ export class Vfx2DEngine {
       );
     }
 
+    // Draw curved flying gems
+    for (let i = 0; i < this.flyingGems.length; i++) {
+      const g = this.flyingGems[i];
+      if (!g.active || !g.img) continue;
+      if (g.delay > 0) {
+        g.delay -= dt;
+        anyActive = true;
+        continue;
+      }
+      g.elapsed += dt;
+      if (g.elapsed >= g.duration) {
+        g.active = false;
+        continue;
+      }
+      anyActive = true;
+      const rawT = g.elapsed / g.duration;
+      // Ease-out cubic for snappy tactile landing
+      const t = 1 - Math.pow(1 - rawT, 3);
+      const inv = 1 - t;
+      const x = inv * inv * g.fromX + 2 * inv * t * g.ctrlX + t * t * g.toX;
+      const y = inv * inv * g.fromY + 2 * inv * t * g.ctrlY + t * t * g.toY;
+      const scale = 1 + Math.sin(rawT * Math.PI) * 0.32 - rawT * 0.25;
+      const drawSize = g.size * scale;
+      this.ctx.save();
+      this.ctx.globalAlpha = 1 - Math.pow(rawT, 3) * 0.45;
+      this.ctx.shadowColor = 'rgba(250, 204, 21, 0.55)';
+      this.ctx.shadowBlur = 10;
+      this.ctx.drawImage(g.img, x - drawSize * 0.5, y - drawSize * 0.5, drawSize, drawSize);
+      this.ctx.restore();
+    }
+
     if (anyActive) {
       this.rafId = requestAnimationFrame(this.tick);
     }
@@ -268,6 +447,7 @@ export class Vfx2DEngine {
     this.stopLoop();
     for (let i = 0; i < this.sprites.length; i++) this.sprites[i].active = false;
     for (let i = 0; i < this.particles.length; i++) this.particles[i].active = false;
+    for (let i = 0; i < this.flyingGems.length; i++) this.flyingGems[i].active = false;
     if (this.ctx) {
       this.ctx.clearRect(0, 0, this.width, this.height);
     }

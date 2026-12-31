@@ -6,6 +6,7 @@ import {
   otherSeat,
   totalGemCount,
 } from './rules.js';
+import { willTriggerPrivilegePenalty } from './board.js';
 import {
   REGULAR_GEMS,
   type AiDifficulty,
@@ -24,19 +25,24 @@ export interface StrategyBias {
 }
 
 function getDefaultBias(seed: number, seat: SeatIndex): StrategyBias {
-  // Slight deterministic variance per match/seat so self-play explores all 3 win paths naturally
+  // Deterministic strategy diversity so AI explores all 3 win paths naturally
   const h = ((seed * 2654435761) ^ (seat * 1597334677)) >>> 0;
   const bucket = h % 3;
   if (bucket === 0) {
-    return { prestigeWeight: 1.25, crownWeight: 0.9, monoWeight: 1.0 };
+    return { prestigeWeight: 1.1, crownWeight: 1.0, monoWeight: 1.15 };
   }
   if (bucket === 1) {
-    return { prestigeWeight: 0.9, crownWeight: 1.45, monoWeight: 0.95 };
+    return { prestigeWeight: 0.78, crownWeight: 1.85, monoWeight: 1.0 };
   }
-  return { prestigeWeight: 0.95, crownWeight: 0.9, monoWeight: 1.5 };
+  return { prestigeWeight: 0.78, crownWeight: 0.9, monoWeight: 2.35 };
 }
 
-function scorePlayer(state: GameState, seat: SeatIndex, bias: StrategyBias): number {
+function scorePlayer(
+  state: GameState,
+  seat: SeatIndex,
+  bias: StrategyBias,
+  includeDefense: boolean
+): number {
   const p = state.players[seat];
   const opp = state.players[otherSeat(seat)];
 
@@ -49,53 +55,62 @@ function scorePlayer(state: GameState, seat: SeatIndex, bias: StrategyBias): num
     return 0;
   }
 
+  const { value: maxMono, color: monoColor } = getMaxMonochrome(p);
+
+  // Dynamic path commitment bonuses
+  const crownCommit = p.crowns >= 4 ? 1.45 : p.crowns >= 2 ? 1.18 : 1.0;
+  const monoCommit = maxMono >= 4 ? 1.8 : maxMono >= 2 ? 1.35 : 1.05;
+
   // 1. Prestige path (goal: 20)
   const presRatio = Math.min(1, p.prestige / 20);
-  score += Math.pow(presRatio, 1.5) * 140 * bias.prestigeWeight + p.prestige * 7.5 * bias.prestigeWeight;
+  score += Math.pow(presRatio, 1.5) * 125 * bias.prestigeWeight + p.prestige * 6.5 * bias.prestigeWeight;
 
   // 2. Crowns path (goal: 10) + royal milestones (3 & 6)
   const crownRatio = Math.min(1, p.crowns / 10);
-  score += Math.pow(crownRatio, 1.6) * 150 * bias.crownWeight + p.crowns * 12 * bias.crownWeight;
-  if (p.crowns >= 3) score += 16;
-  if (p.crowns >= 6) score += 20;
+  score +=
+    Math.pow(crownRatio, 1.55) * 185 * bias.crownWeight * crownCommit +
+    p.crowns * 15 * bias.crownWeight * crownCommit;
+  if (p.crowns >= 3) score += 20;
+  if (p.crowns >= 6) score += 28;
 
   // 3. Monochrome path (goal: 10 in one color)
-  const { value: maxMono, color: monoColor } = getMaxMonochrome(p);
   const monoRatio = Math.min(1, maxMono / 10);
-  score += Math.pow(monoRatio, 1.8) * 165 * bias.monoWeight + maxMono * 9 * bias.monoWeight;
+  score +=
+    Math.pow(monoRatio, 1.55) * 260 * bias.monoWeight * monoCommit +
+    maxMono * 16 * bias.monoWeight * monoCommit;
 
-  // Encourage building discounts early, slightly boosting our leading mono color
+  // Encourage building discounts early, heavily rewarding our leading mono color
   const totalBonuses = REGULAR_GEMS.reduce((s, c) => s + p.bonuses[c], 0);
   score += totalBonuses * 9.5;
   if (monoColor) {
-    score += p.bonuses[monoColor] * 3.5;
+    score += p.bonuses[monoColor] * (bias.monoWeight >= 1.5 ? 7.0 : 4.5) * monoCommit;
   }
 
   // Gems & economy
   const gemsTotal = totalGemCount(p.gems);
-  score += gemsTotal * 2.8;
-  score += p.gems.pearl * 3.8; // pearl is precious for Tier 2/3 & copy_color
-  score += p.gems.gold * 5.2;
+  score += gemsTotal * 2.6;
+  score += p.gems.pearl * 4.2; // pearl is precious for Tier 2/3 & copy_color
+  score += p.gems.gold * 5.6;
   if (gemsTotal > 9) {
-    score -= (gemsTotal - 9) * 5.5;
+    score -= (gemsTotal - 9) * 6.0;
   }
 
   // Privileges
-  score += p.privileges * 10;
+  score += p.privileges * 10.5;
 
   // Reserved card potential (closer to affording = higher score)
   for (const res of p.reserved) {
     const pay = computeCardPayment(p, res.card);
     if (pay.canAfford) {
-      score += 11 + res.card.points * 2.5 + res.card.crowns * 3;
+      score += 12 + res.card.points * 2.5 + res.card.crowns * 4.0;
     } else {
       score += Math.max(0, 7 - pay.totalMissing * 1.4);
     }
   }
 
-  // Small extra-turn momentum bonus
+  // Extra-turn momentum bonus
   if (state.pendingExtraTurn && state.activeSeat === seat) {
-    score += 18;
+    score += 22;
   }
 
   // Affordability synergy across market cards
@@ -106,26 +121,46 @@ function scorePlayer(state: GameState, seat: SeatIndex, bias: StrategyBias): num
       if (pay.canAfford) {
         affordableCount += 1;
       } else if (pay.totalMissing <= 2) {
-        score += (3 - pay.totalMissing) * (1.2 + card.points * 0.45 + card.crowns * 0.6);
+        const isMonoMatch =
+          monoColor && (card.bonus === monoColor || card.bonus === 'copy_color');
+        const monoSynergy =
+          bias.monoWeight >= 1.5
+            ? isMonoMatch
+              ? 2.6
+              : 0.8
+            : isMonoMatch
+            ? 1.5
+            : 1.0;
+        score +=
+          (3 - pay.totalMissing) *
+          (1.2 + card.points * 0.4 * monoSynergy + card.crowns * 0.9 * crownCommit);
       }
     }
   }
-  score += Math.min(3, affordableCount) * 3.2;
+  score += Math.min(3, affordableCount) * 3.0;
 
-  // Mild defense: penalize opponent progress when they enter danger zones
-  const oppMono = getMaxMonochrome(opp).value;
-  if (opp.prestige >= 15) score -= (opp.prestige - 13) * 18;
-  if (opp.crowns >= 7) score -= (opp.crowns - 6) * 22;
-  if (oppMono >= 7) score -= (oppMono - 6) * 22;
+  // Defense: penalize opponent progress when they enter danger zones
+  if (includeDefense) {
+    const oppMono = getMaxMonochrome(opp).value;
+    if (opp.prestige >= 15) score -= (opp.prestige - 13) * 20;
+    if (opp.crowns >= 7) score -= (opp.crowns - 6) * 24;
+    if (oppMono >= 7) score -= (oppMono - 6) * 24;
+  }
 
   return score;
 }
 
-export function evaluateState(state: GameState, seat: SeatIndex, bias?: StrategyBias): number {
+export function evaluateState(
+  state: GameState,
+  seat: SeatIndex,
+  bias?: StrategyBias,
+  includeDefense = true
+): number {
   const b = bias ?? getDefaultBias(state.seed, seat);
-  const myScore = scorePlayer(state, seat, b);
-  const oppScore = scorePlayer(state, otherSeat(seat), getDefaultBias(state.seed, otherSeat(seat)));
-  return myScore - oppScore * 0.72;
+  const myScore = scorePlayer(state, seat, b, includeDefense);
+  if (!includeDefense) return myScore;
+  const oppScore = scorePlayer(state, otherSeat(seat), getDefaultBias(state.seed, otherSeat(seat)), false);
+  return myScore - oppScore * 0.7;
 }
 
 export function chooseAiAction(
@@ -141,6 +176,7 @@ export function chooseAiAction(
 
   const mySeat = state.activeSeat;
   const bias = getDefaultBias(state.seed, mySeat);
+  const includeDefense = difficulty !== 'easy';
 
   // Filter out overly noisy actions for fast mobile performance
   let candidates = legal;
@@ -152,14 +188,11 @@ export function chooseAiAction(
     const refills = legal.filter((a) => a.type === 'REFILL_BOARD');
 
     if (difficulty === 'easy') {
-      // Easy rarely uses privileges proactively or blind reserves
-      const filteredReserves = reserves.filter((a) => a.cardId !== undefined).slice(0, 4);
-      candidates = [...buys, ...takes.slice(0, 24), ...filteredReserves, ...refills];
+      // Easy skips proactive privileges and ignores strategic reserve blocking
+      candidates = [...buys, ...takes.slice(0, 22), ...refills];
       if (candidates.length === 0) candidates = legal;
     } else {
-      // Keep best privilege uses (aimed at pearls or needed colors) + buys + takes + reserves
       const usefulPrivs = privs.slice(0, 8);
-      // Prioritize longer gem takes first
       const sortedTakes = takes.slice().sort((a, b) => {
         const la = a.type === 'TAKE_GEMS' ? a.positions.length : 0;
         const lb = b.type === 'TAKE_GEMS' ? b.positions.length : 0;
@@ -168,7 +201,7 @@ export function chooseAiAction(
       candidates = [
         ...buys,
         ...reserves.filter((a) => a.cardId !== undefined),
-        ...sortedTakes.slice(0, 36),
+        ...sortedTakes.slice(0, 32),
         ...usefulPrivs,
         ...refills,
       ];
@@ -181,30 +214,42 @@ export function chooseAiAction(
   for (const action of candidates) {
     try {
       const res = applyAction(state, action);
-      let s = evaluateState(res.state, mySeat, bias);
+      let s = evaluateState(res.state, mySeat, bias, includeDefense);
 
-      // Bonus for immediate wins
+      // Immediate win always highest priority
       if (res.state.phase === 'GAME_OVER' && res.state.winnerSeat === mySeat) {
         s += 500000;
       }
 
       // Bonus for buying cards directly so AI steadily advances game
       if (action.type === 'BUY_CARD') {
-        s += 14;
+        s += difficulty === 'easy' ? 6 : 16;
+        if (bias.monoWeight >= 1.5) {
+          const me = state.players[mySeat];
+          const { color: leadColor } = getMaxMonochrome(me);
+          const boughtCard = res.state.players[mySeat].cards[res.state.players[mySeat].cards.length - 1]?.card;
+          if (
+            boughtCard &&
+            boughtCard.points >= 1 &&
+            ((leadColor && boughtCard.bonus === leadColor) || boughtCard.bonus === 'copy_color')
+          ) {
+            s += 14;
+          }
+        }
       }
 
-      // Mild bonus for taking 3 gems without giving penalty
+      // Mild bonus for taking more gems
       if (action.type === 'TAKE_GEMS') {
         s += action.positions.length * 2.2;
       }
 
-      // Apply difficulty noise
+      // Apply difficulty noise (Hard = 0 noise)
       if (difficulty === 'easy') {
-        s *= 0.8 + rng() * 0.45;
-        s += (rng() - 0.5) * 32;
+        s *= 0.65 + rng() * 0.7;
+        s += (rng() - 0.5) * 52;
       } else if (difficulty === 'medium') {
-        s *= 0.94 + rng() * 0.12;
-        s += (rng() - 0.5) * 6;
+        s *= 0.93 + rng() * 0.14;
+        s += (rng() - 0.5) * 8;
       }
 
       scored.push({ action, score: s, nextState: res.state });
@@ -216,7 +261,7 @@ export function chooseAiAction(
   if (scored.length === 0) return legal[0];
   scored.sort((a, b) => b.score - a.score);
 
-  // Hard difficulty: lightweight 2-ply lookahead on Top-6 candidates (< 10ms)
+  // Hard difficulty: lightweight 2-ply lookahead on Top-6 candidates (strict <= 10ms cap)
   if (difficulty === 'hard' && state.phase === 'MAIN_ACTION') {
     const startMs = Date.now();
     const topK = scored.slice(0, 6);
@@ -224,20 +269,25 @@ export function chooseAiAction(
     let bestVal = -Infinity;
 
     for (const item of topK) {
-      if (Date.now() - startMs > 12) break;
+      if (Date.now() - startMs > 10) break;
       if (item.nextState.phase === 'GAME_OVER' && item.nextState.winnerSeat === mySeat) {
         return item.action;
       }
 
       let val = item.score;
-      // If we stay active (USE_PRIVILEGE / extra_turn / resolve phase), evaluate our immediate follow-up
+      // Check follow-up on USE_PRIVILEGE / extra_turn / resolve phase (catches 1-turn privilege->buy wins!)
       if (item.nextState.activeSeat === mySeat) {
-        const followUps = getLegalActions(item.nextState).slice(0, 12);
+        const followUps = getLegalActions(item.nextState)
+          .filter((a) => a.type === 'BUY_CARD' || a.type !== 'TAKE_GEMS')
+          .slice(0, 12);
         let bestFollow = item.score;
         for (const f of followUps) {
           try {
             const fRes = applyAction(item.nextState, f);
-            const fVal = evaluateState(fRes.state, mySeat, bias) + (f.type === 'BUY_CARD' ? 12 : 0);
+            if (fRes.state.phase === 'GAME_OVER' && fRes.state.winnerSeat === mySeat) {
+              return item.action;
+            }
+            const fVal = evaluateState(fRes.state, mySeat, bias, true) + (f.type === 'BUY_CARD' ? 14 : 0);
             if (fVal > bestFollow) bestFollow = fVal;
           } catch {
             // ignore
@@ -245,13 +295,13 @@ export function chooseAiAction(
         }
         val = Math.max(val, bestFollow);
       } else {
-        // Quick opponent reply check (only check if opponent can immediately win!)
+        // Quick opponent reply check: penalize letting opponent win immediately!
         const oppBuys = getLegalActions(item.nextState).filter((a) => a.type === 'BUY_CARD');
         for (const ob of oppBuys) {
           try {
             const oRes = applyAction(item.nextState, ob);
             if (oRes.state.phase === 'GAME_OVER' && oRes.state.winnerSeat !== mySeat) {
-              val -= 60000;
+              val -= 65000;
               break;
             }
           } catch {
@@ -281,11 +331,30 @@ export function pickSafeFallbackAction(state: GameState): GameAction {
   }
 
   if (state.phase === 'MAIN_ACTION') {
-    // Prefer buying an affordable card, otherwise taking 1-2 gems without penalty
+    // 1. Prefer buying an affordable card
     const buy = legal.find((a) => a.type === 'BUY_CARD');
     if (buy) return buy;
-    const take = legal.find((a) => a.type === 'TAKE_GEMS' && a.positions.length === 1);
-    if (take) return take;
+
+    const myGems = totalGemCount(state.players[state.activeSeat].gems);
+    // 2. Prefer non-penalty TAKE_GEMS (length 1-2) that keeps total gems <= 10
+    const safeTakeCap = legal.find(
+      (a) =>
+        a.type === 'TAKE_GEMS' &&
+        a.positions.length <= 2 &&
+        myGems + a.positions.length <= 10 &&
+        !willTriggerPrivilegePenalty(state.board, a.positions)
+    );
+    if (safeTakeCap) return safeTakeCap;
+
+    // 3. Any non-penalty TAKE_GEMS
+    const safeTake = legal.find(
+      (a) => a.type === 'TAKE_GEMS' && !willTriggerPrivilegePenalty(state.board, a.positions)
+    );
+    if (safeTake) return safeTake;
+
+    // 4. Any TAKE_GEMS
+    const anyTake = legal.find((a) => a.type === 'TAKE_GEMS');
+    if (anyTake) return anyTake;
   }
 
   if (state.phase === 'RESOLVE_DISCARD_GEMS') {

@@ -114,3 +114,18 @@ export const EMOTE_LIST: ReadonlyArray<{ id: EmoteId; label: string }> = [
   { id: 'emote_laugh', label: 'Haha!' },
   { id: 'emote_drops', label: 'Toát mồ hôi' },
 ];
+
+export const MEDAL_META: ReadonlyArray<{
+  id: string;
+  label: string;
+  desc: string;
+  icon: string;
+}> = [
+  { id: 'first_win', label: 'Khởi Đầu Huy Hoàng', desc: 'Thắng trận đầu tiên', icon: 'star' },
+  { id: 'prestige_master', label: 'Bậc Thầy Uy Tín', desc: 'Thắng bằng 20+ Điểm Uy Tín', icon: 'award' },
+  { id: 'crown_king', label: 'Vua Vương Miện', desc: 'Thắng bằng 10+ Vương Miện', icon: 'crown_b' },
+  { id: 'mono_pure', label: 'Thuần Khiết 1 Màu', desc: 'Thắng bằng Độc Tôn 1 Màu', icon: 'diamond' },
+  { id: 'streak_3', label: 'Chuỗi Thắng 3', desc: 'Đạt chuỗi 3 trận thắng liên tiếp', icon: 'trophy' },
+  { id: 'hard_slayer', label: 'Hạ Gục Bot Khó', desc: 'Chiến thắng trước Bot AI Khó', icon: 'user_robot' },
+  { id: 'puzzle_master', label: 'Đại Cao Thủ Giải Đố', desc: 'Giải xong toàn bộ 7 màn thử thách', icon: 'book_open' },
+];

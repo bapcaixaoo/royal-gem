@@ -12,15 +12,22 @@ export function GemToken({ gem, size = 40, showWishlistDot = false }: GemTokenPr
   return (
     <div
       className="gem-token-inner"
-      style={size ? { width: size, height: size, maxWidth: '88%', maxHeight: '88%' } : undefined}
+      style={size ? { width: size, height: size, maxWidth: '90%', maxHeight: '90%' } : undefined}
     >
-      <img src={meta.img} alt={meta.label} className="gem-token-base" draggable={false} />
-      <img
-        src={`/assets/ui/${meta.shapeIcon}.webp`}
-        alt=""
-        className="gem-shape-badge"
-        draggable={false}
+      <span
+        className="gem-token-halo"
+        style={{ boxShadow: `0 0 10px ${meta.color}66, inset 0 0 0 1.5px ${meta.color}aa` }}
+        aria-hidden="true"
       />
+      <img src={meta.img} alt={meta.label} className="gem-token-base" draggable={false} />
+      <span className="gem-shape-wrap" aria-hidden="true">
+        <img
+          src={`/assets/ui/${meta.shapeIcon}.webp`}
+          alt=""
+          className="gem-shape-badge"
+          draggable={false}
+        />
+      </span>
       {showWishlistDot && <span className="gem-wish-dot" aria-label="Cần cho mục tiêu" />}
     </div>
   );

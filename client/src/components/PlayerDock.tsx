@@ -15,7 +15,9 @@ export function PlayerDock() {
     mySeat,
     mode,
     privilegeMode,
+    undoCount,
     togglePrivilegeMode,
+    undoLastTurn,
     submitAction,
     setInspectedCard,
   } = useGameStore(
@@ -24,7 +26,9 @@ export function PlayerDock() {
       mySeat: s.mySeat,
       mode: s.mode,
       privilegeMode: s.privilegeMode,
+      undoCount: s.undoStack.length,
       togglePrivilegeMode: s.togglePrivilegeMode,
+      undoLastTurn: s.undoLastTurn,
       submitAction: s.submitAction,
       setInspectedCard: s.setInspectedCard,
     }))
@@ -91,7 +95,7 @@ export function PlayerDock() {
             <div
               className="win-meter-fill"
               style={{
-                width: `${Math.min(100, (me.maxMonochrome / 10) * 100)}%`,
+                width: `${Math.min(100, (threats.maxMonochrome / 10) * 100)}%`,
                 background: 'var(--affordable)',
               }}
             />
@@ -133,7 +137,7 @@ export function PlayerDock() {
       </div>
 
       <div className="dock-inv-row">
-        <div className="gem-strip">
+        <div className="gem-strip" data-dock-target="my-gems">
           {ALL_GEMS.map((g) => {
             const count = me.gems[g];
             if (count === 0) return null;
@@ -185,18 +189,30 @@ export function PlayerDock() {
           onClick={() => submitAction({ type: 'REFILL_BOARD' })}
         >
           <GameIcon name="cards_shuffle" size={15} />
-          Refill (+C)
+          Refill
         </button>
+        {mode !== 'online' && (
+          <button
+            className="btn btn-sm"
+            disabled={undoCount === 0}
+            onClick={undoLastTurn}
+            title="Hoàn tác 1 lượt"
+          >
+            <GameIcon name="return" size={14} />
+            Hoàn tác
+          </button>
+        )}
         <div
           style={{
             flex: 1,
             textAlign: 'center',
-            fontSize: 11.5,
+            fontSize: 11,
             fontWeight: 800,
             color: isMyTurn ? 'var(--affordable)' : 'var(--text-muted)',
+            whiteSpace: 'nowrap',
           }}
         >
-          {isMyTurn ? (mode === 'local' ? `Lượt ${me.name}` : 'Lượt của bạn!') : 'Đang chờ...'}
+          {isMyTurn ? (mode === 'local' ? `Lượt ${me.name}` : 'Lượt bạn') : 'Chờ...'}
         </div>
       </div>
     </footer>

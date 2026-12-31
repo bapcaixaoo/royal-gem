@@ -1,7 +1,9 @@
+import { useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import {
   NON_GOLD_GEMS,
   computeCardPayment,
+  enumerateAllGemLines,
   findGemsOfType,
 } from '@royal-gem/shared';
 import { ABILITY_META, GEM_META } from '../constants';
@@ -17,6 +19,7 @@ export function CardBottomSheet() {
     wishlistCardId,
     setInspectedCard,
     toggleWishlist,
+    pinWishlistAndShowBoard,
     beginReserveCard,
     submitAction,
   } = useGameStore(
@@ -28,15 +31,43 @@ export function CardBottomSheet() {
       wishlistCardId: s.wishlistCardId,
       setInspectedCard: s.setInspectedCard,
       toggleWishlist: s.toggleWishlist,
+      pinWishlistAndShowBoard: s.pinWishlistAndShowBoard,
       beginReserveCard: s.beginReserveCard,
       submitAction: s.submitAction,
     }))
   );
 
+  const viewerSeat = mode === 'local' ? publicState?.activeSeat ?? 0 : mySeat;
+
+  // Smart Radar: check if all missing gems for this card can be grabbed in 1 valid straight line
+  const canCollectInOneLine = useMemo(() => {
+    if (!publicState || !inspectedCard) return false;
+    const me = publicState.players[viewerSeat];
+    const pay = computeCardPayment(me, inspectedCard.card);
+    if (pay.canAfford || pay.totalMissing === 0 || pay.totalMissing > 3) return false;
+    const lines = enumerateAllGemLines(publicState.board);
+    for (const line of lines) {
+      if (line.length < pay.totalMissing) continue;
+      const avail: Record<string, number> = {};
+      for (const [r, c] of line) {
+        const g = publicState.board[r][c];
+        if (g) avail[g] = (avail[g] ?? 0) + 1;
+      }
+      let ok = true;
+      for (const g of NON_GOLD_GEMS) {
+        if ((avail[g] ?? 0) < pay.missing[g]) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) return true;
+    }
+    return false;
+  }, [publicState, inspectedCard, viewerSeat]);
+
   if (!inspectedCard || !publicState) return null;
 
   const { card, fromReserved } = inspectedCard;
-  const viewerSeat = mode === 'local' ? publicState.activeSeat : mySeat;
   const me = publicState.players[viewerSeat];
   const isMyTurn = publicState.activeSeat === viewerSeat && publicState.phase === 'MAIN_ACTION';
   const payment = computeCardPayment(me, card);
@@ -156,6 +187,28 @@ export function CardBottomSheet() {
           {payment.blockedReason && (
             <div style={{ fontSize: 12, color: 'var(--warn)', fontWeight: 700 }}>
               {payment.blockedReason}
+            </div>
+          )}
+
+          {/* Smart 1-Line Gem Radar */}
+          {!payment.canAfford && payment.totalMissing > 0 && (
+            <div
+              className={`context-bar ${canCollectInOneLine ? 'info' : ''}`}
+              style={{ maxWidth: '100%' }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5 }}>
+                <GameIcon name={canCollectInOneLine ? 'emote_idea' : 'diamond'} size={14} />
+                {canCollectInOneLine
+                  ? 'Có thể bốc đủ trong 1 đường thẳng trên bảng!'
+                  : 'Cần gom dần qua nhiều lượt hoặc Giữ bài (+1 Vàng).'}
+              </span>
+              <button
+                className="btn btn-sm btn-primary"
+                style={{ flex: '0 0 auto' }}
+                onClick={() => pinWishlistAndShowBoard(card.id)}
+              >
+                Xem Bảng
+              </button>
             </div>
           )}
         </div>

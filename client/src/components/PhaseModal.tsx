@@ -4,7 +4,9 @@ import {
   ALL_GEMS,
   NON_GOLD_GEMS,
   REGULAR_GEMS,
+  getMaxMonochrome,
   getOwnedRegularColors,
+  getPuzzleById,
   otherSeat,
   totalGemCount,
   type GemType,
@@ -18,28 +20,44 @@ export function PhaseModal() {
     publicState,
     mySeat,
     mode,
+    activePuzzleId,
+    puzzleFailed,
     showPrivacyCurtain,
     showOpponentDrawer,
+    showRoyalDrawer,
     showEmotePicker,
     activeEmote,
     submitAction,
     dismissPrivacyCurtain,
     setShowOpponentDrawer,
+    setShowRoyalDrawer,
     setShowEmotePicker,
+    setPuzzleShowHint,
+    restartPuzzle,
+    setShowPuzzleList,
+    backToLobby,
     sendEmote,
   } = useGameStore(
     useShallow((s) => ({
       publicState: s.publicState,
       mySeat: s.mySeat,
       mode: s.mode,
+      activePuzzleId: s.activePuzzleId,
+      puzzleFailed: s.puzzleFailed,
       showPrivacyCurtain: s.showPrivacyCurtain,
       showOpponentDrawer: s.showOpponentDrawer,
+      showRoyalDrawer: s.showRoyalDrawer,
       showEmotePicker: s.showEmotePicker,
       activeEmote: s.activeEmote,
       submitAction: s.submitAction,
       dismissPrivacyCurtain: s.dismissPrivacyCurtain,
       setShowOpponentDrawer: s.setShowOpponentDrawer,
+      setShowRoyalDrawer: s.setShowRoyalDrawer,
       setShowEmotePicker: s.setShowEmotePicker,
+      setPuzzleShowHint: s.setPuzzleShowHint,
+      restartPuzzle: s.restartPuzzle,
+      setShowPuzzleList: s.setShowPuzzleList,
+      backToLobby: s.backToLobby,
       sendEmote: s.sendEmote,
     }))
   );
@@ -140,14 +158,133 @@ export function PhaseModal() {
     );
   }
 
-  // Pass & Play Privacy Curtain
+  // Royal Cards Drawer (zero hover dependency)
+  if (showRoyalDrawer) {
+    return (
+      <>
+        {emoteToast}
+        <div className="backdrop" onClick={() => setShowRoyalDrawer(false)}>
+          <div className="bottom-sheet" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 16, fontWeight: 800, color: 'var(--gold)' }}>
+                <GameIcon name="crown_b" size={20} /> Thẻ Hoàng Gia Còn Lại ({publicState.royals.length})
+              </span>
+              <button className="icon-btn" onClick={() => setShowRoyalDrawer(false)} aria-label="Đóng">
+                <GameIcon name="cross" size={16} />
+              </button>
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              Nhận ngay 1 Thẻ Hoàng Gia khi đạt mốc 3 hoặc 6 Vương Miện. Hoàng Gia không cộng vào điểm Độc Tôn 1 màu.
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {publicState.royals.length === 0 ? (
+                <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Tất cả Thẻ Hoàng Gia đã được nhận.</div>
+              ) : (
+                publicState.royals.map((r) => (
+                  <div
+                    key={r.id}
+                    style={{
+                      background: 'var(--surface-card)',
+                      border: '1px solid rgba(250, 204, 21, 0.4)',
+                      borderRadius: 12,
+                      padding: 10,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 4,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 13.5 }}>
+                        <GameIcon name={r.icon} size={18} /> {r.name}
+                      </span>
+                      <span style={{ fontWeight: 800, color: 'var(--gold)', fontSize: 12.5 }}>+{r.points} Điểm</span>
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--affordable)' }}>
+                      {r.ability
+                        ? `${ABILITY_META[r.ability].label}: ${ABILITY_META[r.ability].desc}`
+                        : 'Không có hiệu ứng phụ — cộng thẳng 3 Điểm Uy Tín.'}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  // Puzzle Failed Modal
+  if (mode === 'puzzle' && puzzleFailed && publicState.phase !== 'GAME_OVER') {
+    const puzzle = activePuzzleId ? getPuzzleById(activePuzzleId) : null;
+    return (
+      <div className="backdrop center">
+        <div className="modal-card" style={{ textAlign: 'center', alignItems: 'center' }}>
+          <GameIcon name="warning" size={40} />
+          <h2 style={{ margin: 0, fontSize: 20, color: 'var(--warn)' }}>Chưa Đúng Lời Giải!</h2>
+          <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>
+            {puzzle
+              ? `Màn "${puzzle.title}" cần thắng trong ${puzzle.maxPlayerTurns} lượt.`
+              : 'Thử lại một hướng đi khác nhé!'}
+          </p>
+          <div style={{ display: 'flex', gap: 8, width: '100%' }}>
+            <button className="btn btn-buy" onClick={restartPuzzle}>
+              <GameIcon name="arrow_clockwise" size={16} /> Thử Lại
+            </button>
+            <button
+              className="btn"
+              onClick={() => {
+                setPuzzleShowHint(true);
+                restartPuzzle();
+              }}
+            >
+              <GameIcon name="emote_idea" size={16} /> Xem Gợi Ý
+            </button>
+          </div>
+          <button
+            className="btn btn-sm"
+            style={{ width: '100%' }}
+            onClick={() => {
+              setShowPuzzleList(true);
+              backToLobby();
+            }}
+          >
+            Chọn Màn Khác
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Pass & Play Privacy Curtain (shows score summary without leaking hidden reserved cards)
   if (mode === 'local' && showPrivacyCurtain) {
     return (
       <div className="backdrop center">
         <div className="modal-card" style={{ textAlign: 'center', alignItems: 'center' }}>
           <GameIcon name="shield" size={44} />
-          <h2 style={{ margin: 0, fontSize: 20 }}>Chuyển Lượt: {publicState.players[publicState.activeSeat].name}</h2>
-          <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>
+          <h2 style={{ margin: 0, fontSize: 20 }}>
+            Chuyển Lượt: {publicState.players[publicState.activeSeat].name}
+          </h2>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, width: '100%' }}>
+            {publicState.players.map((p) => (
+              <div
+                key={p.seat}
+                style={{
+                  background: 'var(--surface-card)',
+                  border: `1px solid ${p.seat === publicState.activeSeat ? 'var(--affordable)' : 'var(--border)'}`,
+                  borderRadius: 10,
+                  padding: 8,
+                  fontSize: 12,
+                }}
+              >
+                <div style={{ fontWeight: 800, marginBottom: 3 }}>{p.name}</div>
+                <div>
+                  {p.prestige}Đ · {p.crowns}VM · {getMaxMonochrome(p).value}ĐT
+                </div>
+              </div>
+            ))}
+          </div>
+          <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-muted)' }}>
             Chạm nút bên dưới khi người chơi mới đã cầm máy để tránh lộ bài giữ úp.
           </p>
           <button className="btn btn-buy" style={{ width: '100%' }} onClick={dismissPrivacyCurtain}>

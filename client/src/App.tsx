@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { computeCardPayment, type CardTier } from '@royal-gem/shared';
 import { useGameStore } from './store/gameStore';
 import { audioManager } from './audio/AudioManager';
 import { VfxCanvas } from './vfx/VfxCanvas';
@@ -25,6 +26,9 @@ export function App() {
     toastError,
     connStatus,
     publicState,
+    mySeat,
+    mode,
+    selectedCount,
     setShowIntro,
     setMobileTab,
     resumeOnlineIfPossible,
@@ -40,6 +44,9 @@ export function App() {
       toastError: s.toastError,
       connStatus: s.connStatus,
       publicState: s.publicState,
+      mySeat: s.mySeat,
+      mode: s.mode,
+      selectedCount: s.selectedPositions.length,
       setShowIntro: s.setShowIntro,
       setMobileTab: s.setMobileTab,
       resumeOnlineIfPossible: s.resumeOnlineIfPossible,
@@ -49,6 +56,7 @@ export function App() {
   );
 
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const unbind = audioManager.bindUnlockListeners();
@@ -56,7 +64,10 @@ export function App() {
     if (match) {
       resumeOnlineIfPossible(match[1].toUpperCase());
     }
-    return unbind;
+    return () => {
+      unbind();
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
   }, [resumeOnlineIfPossible]);
 
   const urlJoinMatch =
@@ -69,7 +80,19 @@ export function App() {
     const url = `${window.location.origin}/r/${roomId}`;
     navigator.clipboard?.writeText(url).catch(() => {});
     setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopied(false), 1800);
+  }
+
+  let affordableCount = 0;
+  if (publicState) {
+    const viewerSeat = mode === 'local' ? publicState.activeSeat : mySeat;
+    const me = publicState.players[viewerSeat];
+    for (const tier of [1, 2, 3] as CardTier[]) {
+      for (const card of publicState.market[tier]) {
+        if (computeCardPayment(me, card).canAfford) affordableCount += 1;
+      }
+    }
   }
 
   return (
@@ -125,13 +148,13 @@ export function App() {
               className={`tab-btn ${mobileTab === 'board' ? 'active' : ''}`}
               onClick={() => setMobileTab('board')}
             >
-              <GameIcon name="diamond" size={15} /> Bảng Ngọc 5x5
+              <GameIcon name="diamond" size={15} /> Bảng Ngọc {selectedCount > 0 ? `(${selectedCount})` : '5x5'}
             </button>
             <button
               className={`tab-btn ${mobileTab === 'market' ? 'active' : ''}`}
               onClick={() => setMobileTab('market')}
             >
-              <GameIcon name="cards_stack" size={15} /> Thẻ Bài
+              <GameIcon name="cards_stack" size={15} /> Thẻ Bài {affordableCount > 0 ? `(${affordableCount} mua)` : ''}
             </button>
           </div>
 
