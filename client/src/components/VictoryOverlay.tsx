@@ -111,8 +111,28 @@ export function VictoryOverlay() {
   return (
     <div className="backdrop center" role="dialog" aria-modal="true">
       <div className="modal-card" style={{ textAlign: 'center', gap: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10 }}>
-          <GameIcon name={publicState.isDraw ? 'award' : didIWin ? 'trophy' : 'shield'} size={44} />
+        <div className="hero-emblem-wrap compact">
+          <img
+            src="/assets/cards/back_royal.webp"
+            alt=""
+            className="hero-fan-card left"
+            draggable={false}
+          />
+          <img
+            src="/assets/cards/back_t3.webp"
+            alt=""
+            className="hero-fan-card right"
+            draggable={false}
+          />
+          <div className="hero-center-crest compact">
+            <GameIcon name={publicState.isDraw ? 'award' : didIWin ? 'trophy' : 'shield'} size={34} />
+          </div>
+        </div>
+        <div className="hero-gem-arc">
+          <GameIcon name="ruby" size={18} />
+          <GameIcon name="gold" size={20} />
+          <GameIcon name="pearl" size={20} />
+          <GameIcon name="sapphire" size={18} />
         </div>
 
         <div>
@@ -215,7 +235,7 @@ export function VictoryOverlay() {
 
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="btn btn-buy" onClick={rematch}>
-            <GameIcon name="return" size={16} /> Tái Đấu Đổi Lượt
+            <GameIcon name="return" size={16} dark /> Tái Đấu Đổi Lượt
           </button>
           <button className="btn" onClick={backToLobby}>
             <GameIcon name="home" size={16} /> Về Sảnh

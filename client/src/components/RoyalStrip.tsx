@@ -1,12 +1,12 @@
 import { useShallow } from 'zustand/react/shallow';
+import { ROYAL_THEME } from '../constants';
 import { useGameStore } from '../store/gameStore';
 import { GameIcon } from './GameIcon';
 
 export function RoyalStrip() {
-  const { publicState, showLogPanel, moveLog, setShowLogPanel, setShowRoyalDrawer } = useGameStore(
+  const { publicState, moveLog, setShowLogPanel, setShowRoyalDrawer } = useGameStore(
     useShallow((s) => ({
       publicState: s.publicState,
-      showLogPanel: s.showLogPanel,
       moveLog: s.moveLog,
       setShowLogPanel: s.setShowLogPanel,
       setShowRoyalDrawer: s.setShowRoyalDrawer,
@@ -16,54 +16,61 @@ export function RoyalStrip() {
   if (!publicState) return null;
 
   return (
-    <>
-      <div className="royal-strip">
-        <div className="royal-list">
-          {publicState.royals.length === 0 ? (
-            <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>Đã hết Hoàng Gia</span>
-          ) : (
-            publicState.royals.map((r) => (
+    <div className="royal-strip">
+      <div className="royal-list">
+        {publicState.royals.length === 0 ? (
+          <span className="royal-empty">Đã hết Hoàng Gia</span>
+        ) : (
+          publicState.royals.map((r) => {
+            const theme = ROYAL_THEME[r.id];
+            return (
               <button
                 key={r.id}
                 className="royal-chip"
+                style={
+                  theme
+                    ? {
+                        background: theme.bgGradient,
+                        borderColor: theme.border,
+                        boxShadow: `inset 0 0 0 1px ${theme.accent}66`,
+                      }
+                    : undefined
+                }
                 onClick={() => setShowRoyalDrawer(true)}
                 aria-label={`Xem ${r.name}`}
               >
-                <GameIcon name={r.icon} size={14} />
-                <span>+{r.points}</span>
-                <GameIcon name={r.badgeIcon} size={12} />
+                <span
+                  className="royal-accent-dot"
+                  style={{ background: theme?.accent ?? 'var(--gold)' }}
+                  aria-hidden="true"
+                />
+                <GameIcon name={theme?.portraitIcon ?? r.icon} size={13} />
+                <span className="royal-pts">+{r.points}</span>
+                {r.ability && <GameIcon name={r.badgeIcon} size={10} />}
               </button>
-            ))
-          )}
-        </div>
-
-        <div className="pool-info">
-          <span className="stat-pill" title="Cuộn Đặc Quyền còn lại">
-            <GameIcon name="book_open" size={13} /> {publicState.sharedPrivileges}
-          </span>
-          <span className="stat-pill" title="Ngọc còn trong túi">
-            <GameIcon name="pouch" size={13} /> {publicState.bagCount}
-          </span>
-        </div>
+            );
+          })
+        )}
       </div>
 
-      {/* Live 1-2 line Mini Move Ticker (tap to expand full log) */}
-      {moveLog.length > 0 && (
+      <div className="pool-info">
+        <span className="stat-pill-mini" title="Cuộn Đặc Quyền còn lại">
+          <GameIcon name="book_open" size={11} />
+          {publicState.sharedPrivileges}
+        </span>
+        <span className="stat-pill-mini" title="Ngọc còn trong túi">
+          <GameIcon name="pouch" size={11} />
+          {publicState.bagCount}
+        </span>
         <button
-          className="mini-ticker"
-          onClick={() => setShowLogPanel(!showLogPanel)}
+          className="stat-pill-mini log-btn"
+          onClick={() => setShowLogPanel(true)}
           aria-label="Mở nhật ký nước đi"
         >
-          <span className="ticker-lines">
-            {(showLogPanel ? moveLog.slice(0, 6) : moveLog.slice(0, 2)).map((entry, idx) => (
-              <span key={entry.id} style={{ opacity: idx === 0 ? 1 : 0.72 }}>
-                · {entry.text}
-              </span>
-            ))}
-          </span>
-          <GameIcon name={showLogPanel ? 'cross' : 'information'} size={12} />
+          <GameIcon name="information" size={11} />
+          <span className="log-btn-count">{moveLog.length}</span>
         </button>
-      )}
-    </>
+      </div>
+    </div>
   );
 }

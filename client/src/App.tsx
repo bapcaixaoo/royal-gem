@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { computeCardPayment, type CardTier } from '@royal-gem/shared';
 import { useGameStore } from './store/gameStore';
 import { audioManager } from './audio/AudioManager';
 import { VfxCanvas } from './vfx/VfxCanvas';
@@ -22,15 +21,10 @@ export function App() {
     showIntro,
     waitingForOpponent,
     roomId,
-    mobileTab,
     toastError,
     connStatus,
     publicState,
-    mySeat,
-    mode,
-    selectedCount,
     setShowIntro,
-    setMobileTab,
     resumeOnlineIfPossible,
     joinOnlineRoom,
     backToLobby,
@@ -40,15 +34,10 @@ export function App() {
       showIntro: s.showIntro,
       waitingForOpponent: s.waitingForOpponent,
       roomId: s.roomId,
-      mobileTab: s.mobileTab,
       toastError: s.toastError,
       connStatus: s.connStatus,
       publicState: s.publicState,
-      mySeat: s.mySeat,
-      mode: s.mode,
-      selectedCount: s.selectedPositions.length,
       setShowIntro: s.setShowIntro,
-      setMobileTab: s.setMobileTab,
       resumeOnlineIfPossible: s.resumeOnlineIfPossible,
       joinOnlineRoom: s.joinOnlineRoom,
       backToLobby: s.backToLobby,
@@ -84,17 +73,6 @@ export function App() {
     copyTimerRef.current = setTimeout(() => setCopied(false), 1800);
   }
 
-  let affordableCount = 0;
-  if (publicState) {
-    const viewerSeat = mode === 'local' ? publicState.activeSeat : mySeat;
-    const me = publicState.players[viewerSeat];
-    for (const tier of [1, 2, 3] as CardTier[]) {
-      for (const card of publicState.market[tier]) {
-        if (computeCardPayment(me, card).canAfford) affordableCount += 1;
-      }
-    }
-  }
-
   return (
     <div className="app-shell">
       <VfxCanvas />
@@ -125,17 +103,40 @@ export function App() {
         </>
       ) : waitingForOpponent ? (
         <div className="lobby-wrap" style={{ textAlign: 'center', alignItems: 'center' }}>
-          <GameIcon name="multiplayer" size={46} />
+          <div className="hero-emblem-wrap">
+            <img
+              src="/assets/cards/back_royal.webp"
+              alt=""
+              className="hero-fan-card left"
+              draggable={false}
+            />
+            <img
+              src="/assets/cards/back_t2.webp"
+              alt=""
+              className="hero-fan-card right"
+              draggable={false}
+            />
+            <div className="hero-center-crest">
+              <GameIcon name="crown_b" size={38} />
+            </div>
+          </div>
+          <div className="hero-gem-arc">
+            <GameIcon name="ruby" size={24} />
+            <GameIcon name="sapphire" size={24} />
+            <GameIcon name="pearl" size={26} />
+            <GameIcon name="emerald" size={24} />
+            <GameIcon name="gold" size={24} />
+          </div>
           <h2 style={{ margin: 0, fontSize: 22 }}>Phòng #{roomId}</h2>
           <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: 13.5 }}>
             Đang chờ đối thủ vào phòng... Chia sẻ mã hoặc đường dẫn mời bên dưới:
           </p>
           <button className="btn btn-primary" style={{ width: '100%' }} onClick={copyInviteLink}>
-            <GameIcon name="share2" size={18} />
+            <GameIcon name="share2" size={18} dark />
             {copied ? 'Đã sao chép link mời!' : 'Sao chép link mời 1 chạm'}
           </button>
           <button className="btn" style={{ width: '100%' }} onClick={backToLobby}>
-            <GameIcon name="home" size={16} /> Hủy & Về Sảnh
+            <GameIcon name="home" size={16} /> Hủy &amp; Về Sảnh
           </button>
         </div>
       ) : publicState ? (
@@ -143,24 +144,9 @@ export function App() {
           <TopBar />
           <RoyalStrip />
 
-          <div className="mobile-tabs">
-            <button
-              className={`tab-btn ${mobileTab === 'board' ? 'active' : ''}`}
-              onClick={() => setMobileTab('board')}
-            >
-              <GameIcon name="diamond" size={15} /> Bảng Ngọc {selectedCount > 0 ? `(${selectedCount})` : '5x5'}
-            </button>
-            <button
-              className={`tab-btn ${mobileTab === 'market' ? 'active' : ''}`}
-              onClick={() => setMobileTab('market')}
-            >
-              <GameIcon name="cards_stack" size={15} /> Thẻ Bài {affordableCount > 0 ? `(${affordableCount} mua)` : ''}
-            </button>
-          </div>
-
           <main className="playfield">
-            <CardMarket className={mobileTab === 'board' ? 'tab-hidden' : ''} />
-            <GemBoard5x5 className={mobileTab === 'market' ? 'tab-hidden' : ''} />
+            <CardMarket />
+            <GemBoard5x5 />
           </main>
 
           <PlayerDock />
@@ -194,15 +180,15 @@ export function App() {
         <div
           style={{
             position: 'fixed',
-            top: 58,
+            top: 52,
             left: '50%',
             transform: 'translateX(-50%)',
             zIndex: 75,
-            padding: '8px 14px',
+            padding: '7px 13px',
             borderRadius: 10,
-            background: 'rgba(239, 68, 68, 0.92)',
+            background: 'rgba(239, 68, 68, 0.94)',
             color: '#fff',
-            fontSize: 12.5,
+            fontSize: 12,
             fontWeight: 700,
             maxWidth: '90vw',
             textAlign: 'center',

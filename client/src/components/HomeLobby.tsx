@@ -62,11 +62,43 @@ export function HomeLobby() {
   return (
     <div className="lobby-wrap">
       <div className="lobby-hero">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <GameIcon name="crown_b" size={38} />
-          <GameIcon name="ruby" size={28} />
-          <GameIcon name="sapphire" size={28} />
-          <GameIcon name="pearl" size={28} />
+        <div className="hero-emblem-wrap">
+          <img
+            src="/assets/cards/back_t1.webp"
+            alt=""
+            className="hero-fan-card far-left"
+            draggable={false}
+          />
+          <img
+            src="/assets/cards/back_t2.webp"
+            alt=""
+            className="hero-fan-card left"
+            draggable={false}
+          />
+          <img
+            src="/assets/cards/back_t3.webp"
+            alt=""
+            className="hero-fan-card right"
+            draggable={false}
+          />
+          <img
+            src="/assets/cards/back_royal.webp"
+            alt=""
+            className="hero-fan-card far-right"
+            draggable={false}
+          />
+          <div className="hero-center-crest">
+            <GameIcon name="crown_b" size={38} />
+          </div>
+        </div>
+        <div className="hero-gem-arc">
+          <GameIcon name="ruby" size={22} />
+          <GameIcon name="sapphire" size={22} />
+          <GameIcon name="emerald" size={22} />
+          <GameIcon name="diamond" size={22} />
+          <GameIcon name="onyx" size={22} />
+          <GameIcon name="pearl" size={24} />
+          <GameIcon name="gold" size={24} />
         </div>
         <h1 className="lobby-title">HỘI NGỌC SONG ĐẤU</h1>
         <div style={{ fontSize: 12.5, color: 'var(--text-muted)', fontWeight: 600 }}>
@@ -114,7 +146,7 @@ export function HomeLobby() {
           7 thế cờ thực chiến 1-2 lượt giúp bạn làm chủ mẹo Cuộn, Sao Chép, Hoàng Gia & bẫy ngọc.
         </div>
         <button className="btn btn-gold" onClick={() => setShowPuzzleList(true)}>
-          <GameIcon name="award" size={17} /> Chọn Màn Giải Đố
+          <GameIcon name="award" size={17} dark /> Chọn Màn Giải Đố
         </button>
       </div>
 
@@ -144,7 +176,7 @@ export function HomeLobby() {
           ))}
         </div>
         <button className="btn btn-buy" onClick={() => startBotGame(difficulty)}>
-          <GameIcon name="singleplayer" size={18} /> Vào Trận Với Bot
+          <GameIcon name="singleplayer" size={18} dark /> Vào Trận Với Bot
         </button>
       </div>
 
@@ -164,7 +196,7 @@ export function HomeLobby() {
           ))}
         </div>
         <button className="btn btn-primary" disabled={busy} onClick={() => createOnlineRoom(timerSeconds)}>
-          <GameIcon name="flag" size={17} />
+          <GameIcon name="flag" size={17} dark />
           {connStatus === 'waking' ? 'Đang đánh thức máy chủ...' : 'Tạo Phòng Mới'}
         </button>
         <div style={{ display: 'flex', gap: 6 }}>

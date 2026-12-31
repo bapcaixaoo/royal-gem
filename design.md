@@ -400,34 +400,30 @@ Nhờ biểu tượng hình học sắc nét bên trong mỗi viên ngọc, ngư
 
 ---
 
-### B.3. Bố Cục 1 Màn Hình Không Cuộn Lộn Xộn (Wireframes)
+### B.3. Bố Cục 1 Màn Hình Duy Nhất (`100dvh`, KHÔNG Tách 2 Tab Trên Mobile)
 
-#### 1. Điện thoại dọc cao (`390×844` đến `430×932`)
+#### 1. Điện thoại dọc (tất cả kích thước `360×660`, `375×667`, `360×740`, `390×844`, `430×932`)
+Gộp **Bảng Ngọc `5×5` và 3 hàng Thẻ Bài Phát Triển hiển thị đồng thời trên đúng 1 màn hình `100dvh`** (đã xóa hoàn toàn cơ chế chuyển 2 tab):
 ```text
 +----------------------------------------------------+
-| [Đối thủ] Đ:12/20  VM:4/10  ĐT:6/10  C:1  N:7/10   |  <- Top Bar gọn (~48px)
-| [Âm thanh] [Sổ Luật] [Ping] [Phòng/Menu]           |
+| [Đối thủ] Đ:12/20 VM:4/10 ĐT:6/10 C:1 N:7/10 [4btn] |  <- Tầng 1a: Top Bar (~44px)
+| [4 Huy hiệu Hoàng Gia mini]   [Cuộn:2] [Túi] [Log] |  <- Tầng 1b: Strip Hoàng Gia (~26px)
 +----------------------------------------------------+
-| [Hoàng Gia 4 thẻ nhỏ]  [Cuộn chung: 2] [Túi: 0]    |  <- Strip Hoàng Gia (~58px)
+| C3: [Úp] [Thẻ 1] [Thẻ 2] [Thẻ 3]    (lưới 3 cột)   |
+| C2: [Úp] [Thẻ 1] [Thẻ 2] [Thẻ 3] [Thẻ 4] (4 cột)   |  <- Tầng 2: Thẻ Phát Triển (~28-32dvh)
+| C1: [Úp] [Thẻ 1..5] (vuốt ngang mượt nếu hẹp)      |     (clamp(50px, 8.6dvh, 76px))
 +----------------------------------------------------+
-| C3: [Thẻ úp][Thẻ 1][Thẻ 2][Thẻ 3]   (cuộn ngang)   |
-| C2: [Thẻ úp][Thẻ 1][Thẻ 2][Thẻ 3][Thẻ 4]           |  <- Vùng Thẻ Phát Triển
-| C1: [Thẻ úp][Thẻ 1][Thẻ 2][Thẻ 3][Thẻ 4][Thẻ 5]    |     (badge "Mua được!")
+|            [   BẢNG NGỌC 5x5 TÔ MÀU   ]            |  <- Tầng 3: Lưới 5x5 (~38-42dvh)
+|      min(calc(100vw - 28px), 40dvh) vuông vức      |     (lề >= 14px chống Back Xiaomi/iOS)
 +----------------------------------------------------+
-|                [   BẢNG NGỌC 5x5   ]               |  <- Lưới 5x5 chạm/vuốt
-|                [  ô >= 46x46px     ]               |     (sáng ô hợp lệ)
-+----------------------------------------------------+
-| [Cảnh báo cam nếu phạt Cuộn / nút Xác nhận lấy]    |  <- Contextual Bar
-| [Bonus 5 màu] [Ngọc 6/10] [Giữ 1/3]                |  <- Thumb Zone (~96px)
-| [Dùng Cuộn (1)]   [Refill (+C)]   [Xác nhận]       |
+| [Tiến độ 3 cách thắng: Đ/20 | VM/10 | ĐT/10]       |
+| [5 Bonus màu] [Ngọc /10] [Bài giữ 0..3]            |  <- Tầng 4: Thumb Dock (~74-88px)
+| [Cuộn (1)]  [Nạp lại]  [Undo]  [Xác nhận / Lượt]   |
 +----------------------------------------------------+
 ```
+- **Tô màu đồng bộ:** Toàn bộ lá bài dùng gradient đá quý theo màu bonus (`ruby`, `sapphire`, `emerald`, `diamond`, `onyx`, `copy_color`, `none`) kèm ảnh `chips/*.webp` + `gems/*.webp` + watermark hình học; từng ô trên bảng `5×5` tô nền/viền theo đúng viên ngọc trong ô; viền `#22C55E` + chấm sáng xanh khi đủ tiền mua.
 
-#### 2. Điện thoại dọc ngắn (`360×660` / `375×667`)
-- Thanh chuyển nhanh gọn 2 tab ngay dưới strip Hoàng Gia: **`[Bảng Ngọc 5×5 (đang chọn X)]`** | **`[Thẻ Bài (Y mua được)]`**.
-- Tự động chuyển bằng `CSS @media (max-height: 740px)` (không reload, không mất trạng thái chọn), luôn giữ Top Bar và Thumb Zone cố định.
-
-#### 3. Tablet / Desktop (`>= 1024px`, `1366×768`)
+#### 2. Tablet / Desktop (`>= 1024px`, `1366×768`)
 ```text
 +-----------------------------------------------------------------------+
 | [Top Bar: Đối thủ | Đồng hồ lượt | Threat Radar | Âm/Luật/Ping/Menu]  |
@@ -491,7 +487,7 @@ Tất cả đường dẫn bên dưới đã được xác nhận tồn tại ch
   - Cấp 3: `cardBack_red3.png` -> `cards/back_t3.webp`
   - Hoàng Gia: `cardBack_red5.png` -> `cards/back_royal.webp`
 - **Icon luật & hình học (`kenney_2D_raw/kenney_board-game-icons/PNG/Double (128px)/`, nén `64×64` WebP):**
-  - `crown_a.png`, `crown_b.png`, `suit_diamonds.png`, `suit_hearts.png`, `suit_clubs.png`, `suit_spades.png`, `hexagon.png`, `rhombus.png`, `card_add.png`, `cards_stack.png`, `cards_shuffle.png`, `arrow_rotate.png`, `arrow_clockwise.png`, `hand_token.png`, `hand_card.png`, `lock_closed.png`, `award.png`, `book_open.png`, `hourglass.png`, `pouch.png`, `token_add.png`, `token_give.png`, `token_remove.png`, `shield.png`, `tag_1.png`..`tag_10.png` (tổng `34` file).
+  - `crown_a.png`, `crown_b.png`, `suit_diamonds.png`, `suit_hearts.png`, `suit_clubs.png`, `suit_spades.png`, `hexagon.png`, `rhombus.png`, `card_add.png`, `cards_stack.png`, `cards_shuffle.png`, `arrow_rotate.png`, `arrow_clockwise.png`, `hand_token.png`, `hand_card.png`, `lock_closed.png`, `award.png`, `book_open.png`, `hourglass.png`, `pouch.png`, `token_add.png`, `token_give.png`, `token_remove.png`, `shield.png`, `chess_queen.png`, `chess_king.png`, `chess_bishop.png`, `chess_rook.png`, `cards_fan.png`, `tokens_stack.png`, `sword.png`, `dice_shield.png`, `tag_1.png`..`tag_10.png` (tổng `42` file).
 - **Icon hệ thống (`kenney_2D_raw/kenney_game-icons-expansion/Game icons (base)/PNG/White/2x/`, nén `64×64` WebP):**
   - `trophy.png`, `star.png`, `audioOn.png`, `audioOff.png`, `multiplayer.png`, `singleplayer.png`, `home.png`, `return.png`, `information.png`, `checkmark.png`, `cross.png`, `warning.png`, `share2.png`, `gear.png`, `arrowLeft.png`, `arrowRight.png` (tổng `16` file).
 - **Icon mở rộng (`kenney_2D_raw/kenney_game-icons-expansion/PNG/White/2x/`, nén `64×64` WebP):**

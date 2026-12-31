@@ -9,6 +9,7 @@ const SLIDES = [
   {
     title: '1. Ba Cách Thắng Song Song',
     icon: 'trophy',
+    art: ['trophy', 'crown_b', 'diamond'],
     points: [
       'Đạt 20 Điểm Uy Tín (gồm Thẻ Phát Triển và Thẻ Hoàng Gia).',
       'Sưu tầm đủ 10 Vương Miện trên bài đã mua.',
@@ -18,6 +19,7 @@ const SLIDES = [
   {
     title: '2. Bảng Ngọc 5x5 & Cuộn Đặc Quyền',
     icon: 'cards_shuffle',
+    art: ['ruby', 'pearl', 'sapphire'],
     points: [
       'Chạm hoặc vuốt chọn 1-3 viên liền kề nhau trên cùng hàng, cột hoặc đường chéo.',
       'Nếu lấy 3 viên cùng màu, 2 Ngọc Trai, hoặc Refill bảng -> tặng đối thủ 1 Cuộn Đặc Quyền.',
@@ -27,6 +29,7 @@ const SLIDES = [
   {
     title: '3. Mua Bài, Giữ Bài & 5 Hiệu Ứng',
     icon: 'card_add',
+    art: ['cards_fan', 'tokens_stack', 'gold'],
     points: [
       'Chạm thẻ bài để mở bảng chi tiết: Mua ngay (viền xanh sáng) hoặc Giữ bài (+1 Vàng).',
       '5 hiệu ứng thẻ: Thêm Lượt, Sao Chép Màu, Lấy Cùng Màu, Nhận Cuộn, Cướp Ngọc.',
@@ -36,6 +39,7 @@ const SLIDES = [
   {
     title: '4. Thẻ Hoàng Gia (Mốc 3 & 6)',
     icon: 'crown_b',
+    art: ['chess_queen', 'crown_b', 'chess_king'],
     points: [
       'Đạt mốc 3 và 6 Vương Miện để chọn ngay 1 trong 4 Thẻ Hoàng Gia.',
       'Mỗi Thẻ Hoàng Gia mang lại 2-3 Điểm Uy Tín cùng hiệu ứng mạnh.',
@@ -73,6 +77,11 @@ export function IntroModal({ onClose }: IntroModalProps) {
             minHeight: 168,
           }}
         >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, padding: '6px 0' }}>
+            {slide.art.map((iconName, i) => (
+              <GameIcon key={i} name={iconName} size={i === 1 ? 34 : 26} />
+            ))}
+          </div>
           <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--affordable)' }}>{slide.title}</div>
           <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 7, fontSize: 13.5, lineHeight: 1.45 }}>
             {slide.points.map((p, i) => (
@@ -108,11 +117,11 @@ export function IntroModal({ onClose }: IntroModalProps) {
           </button>
           {idx < SLIDES.length - 1 ? (
             <button className="btn btn-primary" onClick={() => setIdx((v) => v + 1)}>
-              Tiếp <GameIcon name="arrow_right" size={16} />
+              Tiếp <GameIcon name="arrow_right" size={16} dark />
             </button>
           ) : (
             <button className="btn btn-buy" onClick={onClose}>
-              <GameIcon name="checkmark" size={16} /> Sẵn Sàng!
+              <GameIcon name="checkmark" size={16} dark /> Sẵn Sàng!
             </button>
           )}
         </div>

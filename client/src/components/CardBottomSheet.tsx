@@ -6,7 +6,7 @@ import {
   enumerateAllGemLines,
   findGemsOfType,
 } from '@royal-gem/shared';
-import { ABILITY_META, GEM_META } from '../constants';
+import { ABILITY_META, CARD_THEME, GEM_META } from '../constants';
 import { useGameStore } from '../store/gameStore';
 import { GameIcon } from './GameIcon';
 
@@ -75,82 +75,143 @@ export function CardBottomSheet() {
   const hasGold = findGemsOfType(publicState.board, 'gold').length > 0;
   const canReserve = isMyTurn && !fromReserved && hasGold && me.reserved.length < 3;
   const isWish = wishlistCardId === card.id;
+  const theme = CARD_THEME[card.bonus];
+  const isRegular = card.bonus !== 'copy_color' && card.bonus !== 'none';
 
   return (
     <div className="backdrop" onClick={() => setInspectedCard(null)}>
       <div className="bottom-sheet" onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span
-              style={{
-                padding: '3px 8px',
-                borderRadius: 8,
-                background: 'var(--surface-elevated)',
-                border: '1px solid var(--border)',
-                fontSize: 12,
-                fontWeight: 800,
-              }}
-            >
-              Cấp {card.tier} {fromReserved ? '(Đang giữ)' : ''}
-            </span>
-            <span style={{ fontSize: 18, fontWeight: 900, color: '#fff' }}>
-              {card.points} Điểm
-            </span>
-            {card.crowns > 0 && (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: 'var(--gold)', fontWeight: 800 }}>
-                <GameIcon name="crown_a" size={16} /> +{card.crowns}
-              </span>
-            )}
-          </div>
-          <button className="icon-btn" onClick={() => setInspectedCard(null)} aria-label="Đóng">
-            <GameIcon name="cross" size={16} />
-          </button>
-        </div>
-
-        {/* Bonus & Abilities */}
+        {/* Zoomed Illustrated Jewel Card Showcase */}
         <div
+          className={`sheet-card-showcase card-tier-${card.tier}`}
           style={{
-            background: 'var(--surface-card)',
-            border: '1px solid var(--border)',
-            borderRadius: 12,
-            padding: 10,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 6,
+            background: theme.bgGradient,
+            borderColor: canBuy ? '#22C55E' : theme.border,
+            boxShadow: canBuy
+              ? `0 0 18px rgba(34, 197, 94, 0.35), inset 0 1px 0 rgba(255,255,255,0.2)`
+              : `0 6px 18px ${theme.glow}, inset 0 1px 0 rgba(255,255,255,0.16)`,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700 }}>
+          <span
+            className="card-top-stripe"
+            style={{
+              height: 4,
+              background:
+                card.bonus === 'copy_color'
+                  ? 'linear-gradient(90deg, #EF4444, #3B82F6, #10B981, #FACC15, #C084FC)'
+                  : theme.accent,
+            }}
+            aria-hidden="true"
+          />
+
+          <div className="sheet-card-art" aria-hidden="true">
             {card.bonus === 'copy_color' ? (
-              <>
-                <GameIcon name="cards_shuffle" size={16} />
-                <span>Giảm giá +1 theo màu gốc bạn chọn</span>
-              </>
+              <div className="sheet-copy-cluster">
+                <img src="/assets/gems/ruby.webp" alt="" draggable={false} />
+                <img src="/assets/gems/sapphire.webp" alt="" draggable={false} />
+                <img src="/assets/gems/emerald.webp" alt="" draggable={false} />
+              </div>
             ) : card.bonus === 'none' ? (
-              <span style={{ color: 'var(--text-muted)' }}>Thẻ trung lập (không có màu bonus)</span>
+              <div className="sheet-single-art">
+                <img src="/assets/gems/gold_coin.webp" alt="" className="sheet-gem-lg" draggable={false} />
+                <img src="/assets/ui/award.webp" alt="" className="sheet-wm-lg" draggable={false} />
+              </div>
             ) : (
-              <>
-                <GameIcon name={card.bonus} size={18} />
-                <span>
-                  Giảm giá vĩnh viễn +{card.bonusAmount} {GEM_META[card.bonus].label}
-                </span>
-              </>
+              <div className="sheet-single-art">
+                {GEM_META[card.bonus].chipImg && (
+                  <img
+                    src={GEM_META[card.bonus].chipImg}
+                    alt=""
+                    className="sheet-chip-lg"
+                    draggable={false}
+                  />
+                )}
+                <img
+                  src={GEM_META[card.bonus].img}
+                  alt=""
+                  className="sheet-gem-lg"
+                  draggable={false}
+                />
+                <img
+                  src={`/assets/ui/${GEM_META[card.bonus].shapeIcon}.webp`}
+                  alt=""
+                  className="sheet-wm-lg"
+                  draggable={false}
+                />
+              </div>
             )}
           </div>
 
-          {card.abilities.map((ab) => (
-            <div key={ab} style={{ display: 'flex', alignItems: 'flex-start', gap: 6, fontSize: 12.5, color: 'var(--affordable)' }}>
-              <GameIcon name={ABILITY_META[ab].icon} size={15} />
-              <span>
-                <strong>{ABILITY_META[ab].label}:</strong> {ABILITY_META[ab].desc}
-              </span>
+          <div className="sheet-card-content">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span className="sheet-tier-pill">
+                    Cấp {card.tier} {fromReserved ? '· Đang giữ' : ''}
+                  </span>
+                  <span className="sheet-color-pill" style={{ borderColor: theme.accent }}>
+                    {isRegular && (
+                      <GameIcon name={GEM_META[card.bonus].shapeIcon} size={10} white />
+                    )}
+                    {theme.label}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span style={{ fontSize: 28, fontWeight: 900, lineHeight: 1, color: '#fff' }}>
+                    {card.points} <span style={{ fontSize: 13, fontWeight: 700, opacity: 0.85 }}>Điểm</span>
+                  </span>
+                  {card.crowns > 0 && (
+                    <span className="sheet-crown-pill">
+                      <GameIcon name="crown_a" size={16} /> +{card.crowns} VM
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <button
+                className="icon-btn-sm"
+                style={{ background: 'rgba(11,16,27,0.72)' }}
+                onClick={() => setInspectedCard(null)}
+                aria-label="Đóng"
+              >
+                <GameIcon name="cross" size={15} />
+              </button>
             </div>
-          ))}
+
+            <div className="sheet-bonus-line">
+              {card.bonus === 'copy_color' ? (
+                <>
+                  <GameIcon name="cards_shuffle" size={16} />
+                  <span>Giảm giá +1 theo màu gốc bạn chọn</span>
+                </>
+              ) : card.bonus === 'none' ? (
+                <span style={{ color: '#fde68a' }}>Thẻ trung lập (không có màu bonus)</span>
+              ) : (
+                <>
+                  <GameIcon name={card.bonus} size={18} />
+                  <span>
+                    Giảm giá vĩnh viễn +{card.bonusAmount} {GEM_META[card.bonus].label}
+                  </span>
+                </>
+              )}
+            </div>
+
+            {card.abilities.map((ab) => (
+              <div key={ab} className="sheet-ability-line">
+                <GameIcon name={ABILITY_META[ab].icon} size={14} />
+                <span>
+                  <strong>{ABILITY_META[ab].label}:</strong> {ABILITY_META[ab].desc}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
 
-        {/* Detailed Cost Breakdown */}
+        {/* Detailed Color-Coded Cost Breakdown */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>
-            Chi phí thanh toán {payment.goldUsed > 0 ? `(dùng ${payment.goldUsed} Vàng bù thiếu)` : ''}
+            Chi phí thanh toán{' '}
+            {payment.goldUsed > 0 ? `(dùng ${payment.goldUsed} Vàng bù thiếu)` : ''}
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {NON_GOLD_GEMS.map((g) => {
@@ -162,24 +223,19 @@ export function CardBottomSheet() {
               return (
                 <div
                   key={g}
+                  className="sheet-cost-pill"
                   style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 4,
-                    padding: '4px 8px',
-                    borderRadius: 9,
-                    background: 'var(--surface-card)',
-                    border: `1px solid ${miss > 0 ? 'var(--danger)' : GEM_META[g].color}`,
-                    fontSize: 12,
-                    fontWeight: 700,
+                    background: GEM_META[g].softBg,
+                    borderColor: miss > 0 ? 'var(--danger)' : GEM_META[g].color,
                   }}
                 >
                   <GameIcon name={g} size={16} />
+                  <GameIcon name={GEM_META[g].shapeIcon} size={10} white />
                   <span>
                     {net}
                     {discount > 0 ? ` (-${discount})` : ''}
                   </span>
-                  {miss > 0 && <span style={{ color: 'var(--danger)' }}>thiếu {miss}</span>}
+                  {miss > 0 && <span style={{ color: '#fca5a5' }}>thiếu {miss}</span>}
                 </div>
               );
             })}
@@ -200,14 +256,14 @@ export function CardBottomSheet() {
                 <GameIcon name={canCollectInOneLine ? 'emote_idea' : 'diamond'} size={14} />
                 {canCollectInOneLine
                   ? 'Có thể bốc đủ trong 1 đường thẳng trên bảng!'
-                  : 'Cần gom dần qua nhiều lượt hoặc Giữ bài (+1 Vàng).'}
+                  : 'Gom dần qua nhiều lượt hoặc Giữ bài (+1 Vàng).'}
               </span>
               <button
                 className="btn btn-sm btn-primary"
                 style={{ flex: '0 0 auto' }}
                 onClick={() => pinWishlistAndShowBoard(card.id)}
               >
-                Xem Bảng
+                Đánh Dấu
               </button>
             </div>
           )}
@@ -220,7 +276,7 @@ export function CardBottomSheet() {
             disabled={!canBuy}
             onClick={() => submitAction({ type: 'BUY_CARD', cardId: card.id, fromReserved })}
           >
-            <GameIcon name="checkmark" size={16} /> Mua Ngay
+            <GameIcon name="checkmark" size={16} dark /> Mua Ngay
           </button>
           {!fromReserved && (
             <button
@@ -228,7 +284,7 @@ export function CardBottomSheet() {
               disabled={!canReserve}
               onClick={() => beginReserveCard({ cardId: card.id })}
             >
-              <GameIcon name="lock_closed" size={15} /> Giữ +1 Vàng
+              <GameIcon name="lock_closed" size={15} dark /> Giữ +1 Vàng
             </button>
           )}
         </div>

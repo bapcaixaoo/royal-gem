@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-31T16:55:18.996Z",
-  "totalCount": 107,
-  "totalRawBytes": 1856570,
-  "totalCompressedBytes": 280327,
+  "generatedAt": "2026-12-31T17:19:18.542Z",
+  "totalCount": 115,
+  "totalRawBytes": 1863520,
+  "totalCompressedBytes": 287451,
   "limitBytes": 3670016,
   "categories": {
     "gems": {
@@ -21,9 +21,9 @@
       "compressedBytes": 2748
     },
     "ui": {
-      "count": 60,
-      "rawBytes": 345339,
-      "compressedBytes": 55786
+      "count": 68,
+      "rawBytes": 352289,
+      "compressedBytes": 62910
     },
     "vfx": {
       "count": 12,
@@ -282,6 +282,54 @@
       "category": "ui",
       "rawBytes": 913,
       "compressedBytes": 864
+    },
+    {
+      "path": "/assets/ui/chess_queen.webp",
+      "category": "ui",
+      "rawBytes": 835,
+      "compressedBytes": 920
+    },
+    {
+      "path": "/assets/ui/chess_king.webp",
+      "category": "ui",
+      "rawBytes": 675,
+      "compressedBytes": 790
+    },
+    {
+      "path": "/assets/ui/chess_bishop.webp",
+      "category": "ui",
+      "rawBytes": 832,
+      "compressedBytes": 846
+    },
+    {
+      "path": "/assets/ui/chess_rook.webp",
+      "category": "ui",
+      "rawBytes": 477,
+      "compressedBytes": 556
+    },
+    {
+      "path": "/assets/ui/cards_fan.webp",
+      "category": "ui",
+      "rawBytes": 1229,
+      "compressedBytes": 1340
+    },
+    {
+      "path": "/assets/ui/tokens_stack.webp",
+      "category": "ui",
+      "rawBytes": 1176,
+      "compressedBytes": 1098
+    },
+    {
+      "path": "/assets/ui/sword.webp",
+      "category": "ui",
+      "rawBytes": 746,
+      "compressedBytes": 696
+    },
+    {
+      "path": "/assets/ui/dice_shield.webp",
+      "category": "ui",
+      "rawBytes": 980,
+      "compressedBytes": 878
     },
     {
       "path": "/assets/ui/tag_1.webp",

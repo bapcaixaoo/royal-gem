@@ -64,127 +64,110 @@ export function TopBar() {
   const secLeft = turnDeadlineMs ? Math.max(0, Math.ceil((turnDeadlineMs - nowMs) / 1000)) : null;
   const activePuzzle = mode === 'puzzle' && activePuzzleId ? getPuzzleById(activePuzzleId) : null;
 
+  const barThreatClass =
+    !activePuzzle && oppThreats.hasAny
+      ? 'threat-danger'
+      : !activePuzzle && myThreats.hasAny
+      ? 'threat-matchpoint'
+      : '';
+
   return (
     <>
-      <header className="top-bar">
+      <header className={`top-bar ${barThreatClass}`.trim()}>
         <button
           className="opp-summary"
           data-dock-target="opp-gems"
           onClick={() => setShowOpponentDrawer(true)}
+          aria-label={`Xem bài của ${opp.name}`}
         >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 800 }}>
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 112 }}>
-                {opp.name}
-              </span>
-              {mode === 'online' && !opponentConnected && (
-                <span style={{ color: 'var(--warn)', fontSize: 10 }}>(Mất kết nối)</span>
+          <div className="opp-col">
+            <div className="opp-name-row">
+              {(oppThreats.hasAny || myThreats.hasAny) && !activePuzzle && (
+                <span
+                  className={`radar-dot ${oppThreats.hasAny ? 'danger' : 'safe'}`}
+                  aria-label="Cảnh báo"
+                />
               )}
-              {roomId && (
-                <span style={{ fontSize: 10, color: 'var(--cta)', fontWeight: 800 }}>#{roomId}</span>
+              <span className="opp-name">{opp.name}</span>
+              {mode === 'online' && !opponentConnected && (
+                <span className="opp-dc">(Offline)</span>
+              )}
+              {roomId && <span className="opp-room">#{roomId}</span>}
+              {secLeft !== null && (
+                <span className={`timer-badge ${secLeft <= 10 ? 'urgent' : ''}`}>{secLeft}s</span>
               )}
             </div>
             <div className="opp-stats-row">
-              <span className={`stat-pill ${oppThreats.prestige ? 'threat-pulse' : ''}`}>
-                <GameIcon name="star" size={12} /> {opp.prestige}/20
+              <span className={`stat-pill-mini ${oppThreats.prestige ? 'threat-pulse' : ''}`}>
+                <GameIcon name="star" size={10} />
+                {opp.prestige}/20
               </span>
-              <span className={`stat-pill ${oppThreats.crowns ? 'threat-pulse' : ''}`}>
-                <GameIcon name="crown_a" size={12} /> {opp.crowns}/10
+              <span className={`stat-pill-mini ${oppThreats.crowns ? 'threat-pulse' : ''}`}>
+                <GameIcon name="crown_a" size={10} />
+                {opp.crowns}/10
               </span>
-              <span className={`stat-pill ${oppThreats.monochrome ? 'threat-pulse' : ''}`}>
-                <GameIcon name="award" size={12} /> {oppThreats.maxMonochrome}/10
+              <span className={`stat-pill-mini ${oppThreats.monochrome ? 'threat-pulse' : ''}`}>
+                <GameIcon name="award" size={10} />
+                {oppThreats.maxMonochrome}/10
               </span>
-              <span className="stat-pill">
-                <GameIcon name="book_open" size={12} /> {opp.privileges}
+              <span className="stat-pill-mini">
+                <GameIcon name="book_open" size={10} />
+                {opp.privileges}
               </span>
-              <span className="stat-pill">
-                <GameIcon name="pouch" size={12} /> {oppGems}
+              <span className="stat-pill-mini">
+                <GameIcon name="pouch" size={10} />
+                {oppGems}/10
               </span>
             </div>
           </div>
         </button>
 
         <div className="top-actions">
-          {secLeft !== null && (
-            <span className={`timer-badge ${secLeft <= 10 ? 'urgent' : ''}`}>{secLeft}s</span>
-          )}
-          <button className="icon-btn" onClick={toggleSfxMute} aria-label="Âm thanh">
-            <GameIcon name={sfxMuted ? 'audio_off' : 'audio_on'} size={17} />
+          <button className="icon-btn-sm" onClick={toggleSfxMute} aria-label="Âm thanh">
+            <GameIcon name={sfxMuted ? 'audio_off' : 'audio_on'} size={15} />
           </button>
-          <button className="icon-btn" onClick={() => setShowIntro(true)} aria-label="Sổ luật">
-            <GameIcon name="book_open" size={17} />
+          <button className="icon-btn-sm" onClick={() => setShowIntro(true)} aria-label="Sổ luật">
+            <GameIcon name="book_open" size={15} />
           </button>
-          <button className="icon-btn" onClick={() => setShowEmotePicker(true)} aria-label="Biểu cảm">
-            <GameIcon name="emote_face_happy" size={18} />
+          <button className="icon-btn-sm" onClick={() => setShowEmotePicker(true)} aria-label="Biểu cảm">
+            <GameIcon name="emote_face_happy" size={16} />
           </button>
-          <button className="icon-btn" onClick={backToLobby} aria-label="Về sảnh">
-            <GameIcon name="home" size={17} />
+          <button className="icon-btn-sm" onClick={backToLobby} aria-label="Về sảnh">
+            <GameIcon name="home" size={15} />
           </button>
         </div>
       </header>
 
-      {/* Puzzle Objective Bar */}
+      {/* Puzzle Objective Bar (compact single strip when in puzzle mode) */}
       {activePuzzle && (
         <div className="puzzle-bar">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flex: 1 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: 'var(--gold)' }}>
-              <GameIcon name="emote_idea" size={14} />
-              <span>Màn {activePuzzle.number}: {activePuzzle.title}</span>
-              <span className="stat-pill" style={{ fontSize: 10 }}>
-                Lượt: {Math.max(0, activePuzzle.maxPlayerTurns - puzzleTurnsUsed)}/{activePuzzle.maxPlayerTurns}
+          <div className="puzzle-bar-info">
+            <div className="puzzle-bar-title">
+              <GameIcon name="emote_idea" size={12} />
+              <span>
+                Màn {activePuzzle.number}: {activePuzzle.title}
+              </span>
+              <span className="stat-pill-mini">
+                {Math.max(0, activePuzzle.maxPlayerTurns - puzzleTurnsUsed)}/{activePuzzle.maxPlayerTurns} lượt
               </span>
             </div>
-            <div style={{ fontSize: 11, color: 'var(--text)' }}>{activePuzzle.goalText}</div>
-            {puzzleShowHint && (
-              <div style={{ fontSize: 11, color: 'var(--affordable)', fontWeight: 700 }}>
-                Gợi ý: {activePuzzle.hintText}
-              </div>
-            )}
+            <div className="puzzle-bar-goal">
+              {puzzleShowHint ? `Gợi ý: ${activePuzzle.hintText}` : activePuzzle.goalText}
+            </div>
           </div>
-          <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+          <div className="puzzle-bar-actions">
             <button
-              className="btn btn-sm"
-              style={{ flex: '0 0 auto' }}
+              className="btn-xs"
               onClick={() => setPuzzleShowHint(!puzzleShowHint)}
             >
-              Gợi ý
+              {puzzleShowHint ? 'Mục tiêu' : 'Gợi ý'}
             </button>
-            <button
-              className="btn btn-sm"
-              style={{ flex: '0 0 auto' }}
-              onClick={restartPuzzle}
-              aria-label="Chơi lại màn"
-            >
-              <GameIcon name="arrow_clockwise" size={14} />
+            <button className="btn-xs" onClick={restartPuzzle} aria-label="Chơi lại màn">
+              <GameIcon name="arrow_clockwise" size={12} />
             </button>
           </div>
         </div>
       )}
-
-      {/* Dramatic Threat Radar Banner */}
-      {!activePuzzle && oppThreats.hasAny ? (
-        <div className="threat-banner">
-          <GameIcon name="warning" size={14} />
-          <span>
-            {oppThreats.prestige
-              ? `NGUY HIỂM: Đối thủ đạt ${opp.prestige}/20 Điểm!`
-              : oppThreats.crowns
-              ? `NGUY HIỂM: Đối thủ đạt ${opp.crowns}/10 Vương Miện!`
-              : `NGUY HIỂM: Đối thủ đạt ${oppThreats.maxMonochrome}/10 Độc Tôn!`}
-          </span>
-        </div>
-      ) : !activePuzzle && myThreats.hasAny ? (
-        <div className="threat-banner match-point">
-          <GameIcon name="star" size={14} />
-          <span>
-            {myThreats.prestige
-              ? `CAO TRÀO: Bạn chỉ còn ${Math.max(0, 20 - me.prestige)} Điểm để thắng!`
-              : myThreats.crowns
-              ? `CAO TRÀO: Bạn chỉ còn ${Math.max(0, 10 - me.crowns)} Vương Miện để thắng!`
-              : `CAO TRÀO: Bạn chỉ còn ${Math.max(0, 10 - myThreats.maxMonochrome)} điểm Độc Tôn!`}
-          </span>
-        </div>
-      ) : null}
     </>
   );
 }

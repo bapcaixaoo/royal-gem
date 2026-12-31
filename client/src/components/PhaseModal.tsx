@@ -10,10 +10,53 @@ import {
   otherSeat,
   totalGemCount,
   type GemType,
+  type PurchasedCard,
 } from '@royal-gem/shared';
-import { ABILITY_META, EMOTE_LIST, GEM_META } from '../constants';
+import { ABILITY_META, BOARD_CELL_THEME, CARD_THEME, EMOTE_LIST, GEM_META, ROYAL_THEME } from '../constants';
 import { useGameStore } from '../store/gameStore';
 import { GameIcon } from './GameIcon';
+
+function renderPurchasedMiniCard(pc: PurchasedCard, idx: number) {
+  const effectiveColor = pc.card.bonus === 'copy_color' && pc.assignedColor
+    ? pc.assignedColor
+    : pc.card.bonus;
+  const theme = CARD_THEME[effectiveColor];
+  return (
+    <div
+      key={`${pc.card.id}_${idx}`}
+      className="mini-owned-card"
+      style={{
+        background: theme.bgGradient,
+        borderColor: theme.border,
+      }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+        <span style={{ fontWeight: 900, fontSize: 12, color: '#fff' }}>{pc.card.points}</span>
+        {effectiveColor !== 'none' && effectiveColor !== 'copy_color' ? (
+          <GameIcon name={effectiveColor} size={13} />
+        ) : pc.card.bonus === 'copy_color' ? (
+          <GameIcon name="cards_shuffle" size={11} />
+        ) : (
+          <GameIcon name="award" size={11} />
+        )}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', fontSize: 9 }}>
+        <span style={{ opacity: 0.8 }}>C{pc.card.tier}</span>
+        {pc.card.crowns > 0 && (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 1, color: 'var(--gold)', fontWeight: 800 }}>
+            <GameIcon name="crown_a" size={9} />
+            {pc.card.crowns}
+          </span>
+        )}
+        {pc.card.bonus === 'copy_color' && pc.assignedColor && (
+          <span style={{ color: GEM_META[pc.assignedColor].color, fontWeight: 800 }}>
+            {GEM_META[pc.assignedColor].short}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function PhaseModal() {
   const {
@@ -25,12 +68,17 @@ export function PhaseModal() {
     showPrivacyCurtain,
     showOpponentDrawer,
     showRoyalDrawer,
+    showCollectionDrawer,
+    showLogPanel,
     showEmotePicker,
+    moveLog,
     activeEmote,
     submitAction,
     dismissPrivacyCurtain,
     setShowOpponentDrawer,
     setShowRoyalDrawer,
+    setShowCollectionDrawer,
+    setShowLogPanel,
     setShowEmotePicker,
     setPuzzleShowHint,
     restartPuzzle,
@@ -47,12 +95,17 @@ export function PhaseModal() {
       showPrivacyCurtain: s.showPrivacyCurtain,
       showOpponentDrawer: s.showOpponentDrawer,
       showRoyalDrawer: s.showRoyalDrawer,
+      showCollectionDrawer: s.showCollectionDrawer,
+      showLogPanel: s.showLogPanel,
       showEmotePicker: s.showEmotePicker,
+      moveLog: s.moveLog,
       activeEmote: s.activeEmote,
       submitAction: s.submitAction,
       dismissPrivacyCurtain: s.dismissPrivacyCurtain,
       setShowOpponentDrawer: s.setShowOpponentDrawer,
       setShowRoyalDrawer: s.setShowRoyalDrawer,
+      setShowCollectionDrawer: s.setShowCollectionDrawer,
+      setShowLogPanel: s.setShowLogPanel,
       setShowEmotePicker: s.setShowEmotePicker,
       setPuzzleShowHint: s.setPuzzleShowHint,
       restartPuzzle: s.restartPuzzle,
@@ -78,6 +131,119 @@ export function PhaseModal() {
       <span style={{ fontSize: 12.5, fontWeight: 800 }}>{activeEmote.senderName}</span>
     </div>
   ) : null;
+
+  // Move Log Drawer
+  if (showLogPanel) {
+    return (
+      <>
+        {emoteToast}
+        <div className="backdrop" onClick={() => setShowLogPanel(false)}>
+          <div className="bottom-sheet" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 15, fontWeight: 800 }}>
+                <GameIcon name="book_open" size={18} /> Nhật Ký Trận Đấu
+              </span>
+              <button className="icon-btn-sm" onClick={() => setShowLogPanel(false)} aria-label="Đóng">
+                <GameIcon name="cross" size={15} />
+              </button>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              {moveLog.length === 0 ? (
+                <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Chưa có nước đi nào.</div>
+              ) : (
+                moveLog.map((entry, idx) => (
+                  <div
+                    key={entry.id}
+                    style={{
+                      padding: '7px 10px',
+                      borderRadius: 9,
+                      background: 'var(--surface-card)',
+                      border: '1px solid var(--border)',
+                      fontSize: 12.5,
+                      opacity: idx === 0 ? 1 : 0.82,
+                    }}
+                  >
+                    {entry.text}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  // Self Collection Drawer
+  if (showCollectionDrawer) {
+    return (
+      <>
+        {emoteToast}
+        <div className="backdrop" onClick={() => setShowCollectionDrawer(false)}>
+          <div className="bottom-sheet" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 15, fontWeight: 800 }}>
+                <GameIcon name="cards_fan" size={18} /> Thẻ Đã Mua Của Bạn ({me.cards.length})
+              </span>
+              <button className="icon-btn-sm" onClick={() => setShowCollectionDrawer(false)} aria-label="Đóng">
+                <GameIcon name="cross" size={15} />
+              </button>
+            </div>
+            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+              {REGULAR_GEMS.map((c) => (
+                <span
+                  key={c}
+                  className="stat-pill"
+                  style={{
+                    background: GEM_META[c].softBg,
+                    borderColor: GEM_META[c].color,
+                  }}
+                >
+                  <GameIcon name={c} size={13} /> +{me.bonuses[c]} ({me.colorPoints[c]}Đ)
+                </span>
+              ))}
+            </div>
+            {me.cards.length === 0 ? (
+              <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Bạn chưa mua thẻ nào.</div>
+            ) : (
+              <div className="owned-cards-grid">
+                {me.cards.map((pc, idx) => renderPurchasedMiniCard(pc, idx))}
+              </div>
+            )}
+            {me.royals.length > 0 && (
+              <>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--gold)' }}>
+                  Thẻ Hoàng Gia đã nhận ({me.royals.length}/2)
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {me.royals.map((r) => {
+                    const rt = ROYAL_THEME[r.id];
+                    return (
+                      <div
+                        key={r.id}
+                        className="royal-banner-card"
+                        style={{
+                          background: rt?.bgGradient,
+                          borderColor: rt?.border ?? 'var(--gold)',
+                        }}
+                      >
+                        <GameIcon name={rt?.portraitIcon ?? r.icon} size={22} />
+                        <div style={{ flex: 1 }}>
+                          <div style={{ fontSize: 13, fontWeight: 800 }}>{r.name}</div>
+                          <div style={{ fontSize: 11, color: '#fde68a' }}>+{r.points} Điểm</div>
+                        </div>
+                        {rt && <GameIcon name={rt.gem} size={18} />}
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </>
+    );
+  }
 
   // Emote Picker Modal
   if (showEmotePicker) {
@@ -115,19 +281,26 @@ export function PhaseModal() {
           <div className="bottom-sheet" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ fontSize: 16, fontWeight: 800 }}>{opp.name}</span>
-              <button className="icon-btn" onClick={() => setShowOpponentDrawer(false)}>
-                <GameIcon name="cross" size={16} />
+              <button className="icon-btn-sm" onClick={() => setShowOpponentDrawer(false)} aria-label="Đóng">
+                <GameIcon name="cross" size={15} />
               </button>
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <span className="stat-pill"><GameIcon name="star" size={13} /> {opp.prestige}/20 Điểm</span>
               <span className="stat-pill"><GameIcon name="crown_a" size={13} /> {opp.crowns}/10 VM</span>
               <span className="stat-pill"><GameIcon name="book_open" size={13} /> {opp.privileges} Cuộn</span>
             </div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>Bonus vĩnh viễn & Điểm từng màu</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>Bonus vĩnh viễn &amp; Điểm từng màu</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {REGULAR_GEMS.map((c) => (
-                <span key={c} className="stat-pill" style={{ borderColor: GEM_META[c].color }}>
+                <span
+                  key={c}
+                  className="stat-pill"
+                  style={{
+                    background: GEM_META[c].softBg,
+                    borderColor: GEM_META[c].color,
+                  }}
+                >
                   <GameIcon name={c} size={14} /> +{opp.bonuses[c]} ({opp.colorPoints[c]}Đ)
                 </span>
               ))}
@@ -136,18 +309,35 @@ export function PhaseModal() {
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {ALL_GEMS.map((g) =>
                 opp.gems[g] > 0 ? (
-                  <span key={g} className="stat-pill" style={{ borderColor: GEM_META[g].color }}>
+                  <span
+                    key={g}
+                    className="stat-pill"
+                    style={{
+                      background: GEM_META[g].softBg,
+                      borderColor: GEM_META[g].color,
+                    }}
+                  >
                     <GameIcon name={g} size={14} /> {opp.gems[g]}
                   </span>
                 ) : null
               )}
             </div>
+            {opp.cards.length > 0 && (
+              <>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>
+                  Thẻ đã mua ({opp.cards.length})
+                </div>
+                <div className="owned-cards-grid">
+                  {opp.cards.map((pc, idx) => renderPurchasedMiniCard(pc, idx))}
+                </div>
+              </>
+            )}
             <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>
               Thẻ đang giữ úp ({opp.reserved.length}/3)
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
               {opp.reserved.map((r, i) => (
-                <span key={i} className="stat-pill">
+                <span key={i} className="stat-pill" style={{ borderColor: 'var(--gold)' }}>
                   <GameIcon name="lock_closed" size={12} /> Cấp {'hidden' in r ? r.tier : r.card.tier}
                 </span>
               ))}
@@ -158,7 +348,7 @@ export function PhaseModal() {
     );
   }
 
-  // Royal Cards Drawer (zero hover dependency)
+  // Royal Cards Drawer
   if (showRoyalDrawer) {
     return (
       <>
@@ -169,8 +359,8 @@ export function PhaseModal() {
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 16, fontWeight: 800, color: 'var(--gold)' }}>
                 <GameIcon name="crown_b" size={20} /> Thẻ Hoàng Gia Còn Lại ({publicState.royals.length})
               </span>
-              <button className="icon-btn" onClick={() => setShowRoyalDrawer(false)} aria-label="Đóng">
-                <GameIcon name="cross" size={16} />
+              <button className="icon-btn-sm" onClick={() => setShowRoyalDrawer(false)} aria-label="Đóng">
+                <GameIcon name="cross" size={15} />
               </button>
             </div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
@@ -180,32 +370,46 @@ export function PhaseModal() {
               {publicState.royals.length === 0 ? (
                 <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Tất cả Thẻ Hoàng Gia đã được nhận.</div>
               ) : (
-                publicState.royals.map((r) => (
-                  <div
-                    key={r.id}
-                    style={{
-                      background: 'var(--surface-card)',
-                      border: '1px solid rgba(250, 204, 21, 0.4)',
-                      borderRadius: 12,
-                      padding: 10,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 4,
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 13.5 }}>
-                        <GameIcon name={r.icon} size={18} /> {r.name}
-                      </span>
-                      <span style={{ fontWeight: 800, color: 'var(--gold)', fontSize: 12.5 }}>+{r.points} Điểm</span>
+                publicState.royals.map((r) => {
+                  const rt = ROYAL_THEME[r.id];
+                  return (
+                    <div
+                      key={r.id}
+                      className="royal-banner-card"
+                      style={{
+                        background: rt?.bgGradient ?? 'var(--surface-card)',
+                        borderColor: rt?.border ?? 'var(--gold)',
+                        boxShadow: rt ? `inset 0 0 0 1px ${rt.accent}55` : undefined,
+                      }}
+                    >
+                      <img
+                        src="/assets/cards/back_royal.webp"
+                        alt=""
+                        className="royal-bg-tex"
+                        draggable={false}
+                      />
+                      <div className="royal-portrait-box" style={{ borderColor: rt?.accent ?? 'var(--gold)' }}>
+                        <GameIcon name={rt?.portraitIcon ?? r.icon} size={24} />
+                      </div>
+                      <div style={{ flex: 1, position: 'relative', zIndex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <span style={{ fontWeight: 800, fontSize: 13.5 }}>{r.name}</span>
+                          <span style={{ fontWeight: 900, color: 'var(--gold)', fontSize: 13 }}>+{r.points} Đ</span>
+                        </div>
+                        <div style={{ fontSize: 11.5, color: '#a7f3d0', marginTop: 2 }}>
+                          {r.ability
+                            ? `${ABILITY_META[r.ability].label}: ${ABILITY_META[r.ability].desc}`
+                            : 'Không có hiệu ứng phụ — cộng thẳng 3 Điểm Uy Tín.'}
+                        </div>
+                      </div>
+                      {rt && (
+                        <div style={{ position: 'relative', zIndex: 1 }}>
+                          <GameIcon name={rt.gem} size={20} />
+                        </div>
+                      )}
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--affordable)' }}>
-                      {r.ability
-                        ? `${ABILITY_META[r.ability].label}: ${ABILITY_META[r.ability].desc}`
-                        : 'Không có hiệu ứng phụ — cộng thẳng 3 Điểm Uy Tín.'}
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>
@@ -229,7 +433,7 @@ export function PhaseModal() {
           </p>
           <div style={{ display: 'flex', gap: 8, width: '100%' }}>
             <button className="btn btn-buy" onClick={restartPuzzle}>
-              <GameIcon name="arrow_clockwise" size={16} /> Thử Lại
+              <GameIcon name="arrow_clockwise" size={16} dark /> Thử Lại
             </button>
             <button
               className="btn"
@@ -256,12 +460,12 @@ export function PhaseModal() {
     );
   }
 
-  // Pass & Play Privacy Curtain (shows score summary without leaking hidden reserved cards)
+  // Pass & Play Privacy Curtain
   if (mode === 'local' && showPrivacyCurtain) {
     return (
       <div className="backdrop center">
         <div className="modal-card" style={{ textAlign: 'center', alignItems: 'center' }}>
-          <GameIcon name="shield" size={44} />
+          <GameIcon name="dice_shield" size={44} />
           <h2 style={{ margin: 0, fontSize: 20 }}>
             Chuyển Lượt: {publicState.players[publicState.activeSeat].name}
           </h2>
@@ -271,7 +475,7 @@ export function PhaseModal() {
                 key={p.seat}
                 style={{
                   background: 'var(--surface-card)',
-                  border: `1px solid ${p.seat === publicState.activeSeat ? 'var(--affordable)' : 'var(--border)'}`,
+                  border: `1px solid ${p.seat === publicState.activeSeat ? '#22C55E' : 'var(--border)'}`,
                   borderRadius: 10,
                   padding: 8,
                   fontSize: 12,
@@ -295,7 +499,6 @@ export function PhaseModal() {
     );
   }
 
-  // Active resolution phases
   if (!isMyTurn) return emoteToast;
 
   if (publicState.phase === 'RESOLVE_COPY_COLOR') {
@@ -311,10 +514,15 @@ export function PhaseModal() {
               <button
                 key={c}
                 className="btn"
-                style={{ borderColor: GEM_META[c].color, justifyContent: 'flex-start' }}
+                style={{
+                  background: BOARD_CELL_THEME[c].bg,
+                  borderColor: GEM_META[c].color,
+                  justifyContent: 'flex-start',
+                }}
                 onClick={() => submitAction({ type: 'RESOLVE_COPY_COLOR', color: c })}
               >
                 <GameIcon name={c} size={20} />
+                <GameIcon name={GEM_META[c].shapeIcon} size={13} white />
                 <span>{GEM_META[c].label} (đang có {me.colorPoints[c]}Đ Độc Tôn)</span>
               </button>
             ))}
@@ -337,10 +545,14 @@ export function PhaseModal() {
               <button
                 key={g}
                 className="btn"
-                style={{ borderColor: GEM_META[g].color }}
+                style={{
+                  background: BOARD_CELL_THEME[g].bg,
+                  borderColor: GEM_META[g].color,
+                }}
                 onClick={() => submitAction({ type: 'RESOLVE_STEAL_GEM', gem: g })}
               >
                 <GameIcon name={g} size={20} />
+                <GameIcon name={GEM_META[g].shapeIcon} size={12} white />
                 <span>{GEM_META[g].label} ({opp.gems[g]})</span>
               </button>
             ))}
@@ -358,26 +570,42 @@ export function PhaseModal() {
             <GameIcon name="crown_b" size={24} /> Chọn Thẻ Hoàng Gia ({publicState.pendingRoyalPicks})
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {publicState.royals.map((r) => (
-              <button
-                key={r.id}
-                className="btn"
-                style={{
-                  borderColor: 'var(--gold)',
-                  justifyContent: 'space-between',
-                  padding: '0 14px',
-                }}
-                onClick={() => submitAction({ type: 'RESOLVE_ROYAL_PICK', royalId: r.id })}
-              >
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  <GameIcon name={r.icon} size={20} />
-                  <span>{r.name}</span>
-                </span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--gold)' }}>
-                  +{r.points}Đ {r.ability ? `· ${ABILITY_META[r.ability].label}` : ''}
-                </span>
-              </button>
-            ))}
+            {publicState.royals.map((r) => {
+              const rt = ROYAL_THEME[r.id];
+              return (
+                <button
+                  key={r.id}
+                  className="royal-banner-card royal-pick-btn"
+                  style={{
+                    background: rt?.bgGradient ?? 'var(--surface-card)',
+                    borderColor: rt?.border ?? 'var(--gold)',
+                    boxShadow: rt ? `inset 0 0 0 1px ${rt.accent}66` : undefined,
+                  }}
+                  onClick={() => submitAction({ type: 'RESOLVE_ROYAL_PICK', royalId: r.id })}
+                >
+                  <img
+                    src="/assets/cards/back_royal.webp"
+                    alt=""
+                    className="royal-bg-tex"
+                    draggable={false}
+                  />
+                  <div className="royal-portrait-box" style={{ borderColor: rt?.accent ?? 'var(--gold)' }}>
+                    <GameIcon name={rt?.portraitIcon ?? r.icon} size={24} />
+                  </div>
+                  <div style={{ flex: 1, textAlign: 'left', position: 'relative', zIndex: 1 }}>
+                    <div style={{ fontWeight: 800, fontSize: 13.5 }}>{r.name}</div>
+                    <div style={{ fontSize: 11.5, color: 'var(--gold)' }}>
+                      +{r.points} Điểm {r.ability ? `· ${ABILITY_META[r.ability].label}` : ''}
+                    </div>
+                  </div>
+                  {rt && (
+                    <div style={{ position: 'relative', zIndex: 1 }}>
+                      <GameIcon name={rt.gem} size={20} />
+                    </div>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -406,9 +634,14 @@ export function PhaseModal() {
                   className="btn btn-sm"
                   disabled={avail[g] <= 0 || discardPick.length >= excess}
                   onClick={() => setDiscardPick((p) => [...p, g])}
-                  style={{ borderColor: GEM_META[g].color }}
+                  style={{
+                    background: BOARD_CELL_THEME[g].bg,
+                    borderColor: GEM_META[g].color,
+                  }}
                 >
-                  <GameIcon name={g} size={16} /> {avail[g]}
+                  <GameIcon name={g} size={16} />
+                  <GameIcon name={GEM_META[g].shapeIcon} size={10} white />
+                  {avail[g]}
                 </button>
               ) : null
             )}
@@ -425,7 +658,7 @@ export function PhaseModal() {
                 setDiscardPick([]);
               }}
             >
-              Xác Nhận Trả
+              <GameIcon name="checkmark" size={15} dark /> Xác Nhận Trả
             </button>
           </div>
         </div>

@@ -60,6 +60,8 @@ const boardGameIcons = [
   'arrow_rotate', 'arrow_clockwise', 'hand_token', 'hand_card', 'lock_closed',
   'award', 'book_open', 'hourglass', 'pouch', 'token_add', 'token_give',
   'token_remove', 'shield',
+  'chess_queen', 'chess_king', 'chess_bishop', 'chess_rook',
+  'cards_fan', 'tokens_stack', 'sword', 'dice_shield',
   'tag_1', 'tag_2', 'tag_3', 'tag_4', 'tag_5', 'tag_6', 'tag_7', 'tag_8', 'tag_9', 'tag_10',
 ];
 for (const icon of boardGameIcons) {

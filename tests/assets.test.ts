@@ -1,6 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import {
+  BOARD_CELL_THEME,
+  CARD_THEME,
+  GEM_META,
+  ROYAL_THEME,
+} from '../client/src/constants.js';
 
 const REPO_ROOT = path.resolve(process.cwd());
 const ASSETS_DIR = path.join(REPO_ROOT, 'client/public/assets');
@@ -109,5 +115,64 @@ describe('Assets, Audio iOS Compatibility, Emoji & Render Config Audit', () => {
     const renderYaml = fs.readFileSync(path.join(REPO_ROOT, 'render.yaml'), 'utf8');
     expect(renderYaml).toContain('plan: free');
     expect(renderYaml).toContain('healthCheckPath: /healthz');
+  });
+
+  it('removes mobile 2-tab switching and renders CardMarket + GemBoard5x5 simultaneously on 100dvh', () => {
+    const clientSrc = path.join(REPO_ROOT, 'client/src');
+    const forbidden = ['mobileTab', 'setMobileTab', 'mobile-tabs', 'tab-hidden'];
+    for (const file of walkFiles(clientSrc)) {
+      if (!/\.(ts|tsx|css)$/.test(file)) continue;
+      const content = fs.readFileSync(file, 'utf8');
+      for (const token of forbidden) {
+        expect(content.includes(token), `Found forbidden 2-tab token "${token}" in ${file}`).toBe(false);
+      }
+    }
+
+    const appTsx = fs.readFileSync(path.join(clientSrc, 'App.tsx'), 'utf8');
+    expect(appTsx).toContain('<CardMarket');
+    expect(appTsx).toContain('<GemBoard5x5');
+
+    const themeCss = fs.readFileSync(path.join(clientSrc, 'styles/theme.css'), 'utf8');
+    expect(themeCss).toContain('100dvh');
+    expect(themeCss).toContain('clamp(50px, 8.6dvh, 76px)');
+    expect(themeCss).toContain('min(calc(100vw - 28px), 40dvh)');
+    expect(themeCss).toContain('overscroll-behavior: none');
+    expect(themeCss).toContain('touch-action: manipulation');
+    expect(themeCss).toContain('-webkit-tap-highlight-color: transparent');
+  });
+
+  it('defines distinct color themes for all 7 gems, 7 card bonuses, 4 royals, and verifies new board-game artwork', () => {
+    const gems = ['ruby', 'sapphire', 'emerald', 'diamond', 'onyx', 'pearl', 'gold'] as const;
+    expect(new Set(gems.map((g) => GEM_META[g].color)).size).toBe(7);
+    expect(new Set(gems.map((g) => GEM_META[g].shapeIcon)).size).toBe(7);
+    expect(new Set(gems.map((g) => BOARD_CELL_THEME[g].bg)).size).toBe(7);
+
+    const cardBonuses = ['ruby', 'sapphire', 'emerald', 'diamond', 'onyx', 'copy_color', 'none'] as const;
+    expect(new Set(cardBonuses.map((b) => CARD_THEME[b].bgGradient)).size).toBe(7);
+    expect(new Set(cardBonuses.map((b) => CARD_THEME[b].accent)).size).toBe(7);
+
+    const royalIds = ['royal_queen', 'royal_duke', 'royal_chancellor', 'royal_emperor'] as const;
+    expect(new Set(royalIds.map((id) => ROYAL_THEME[id].portraitIcon)).size).toBe(4);
+    expect(new Set(royalIds.map((id) => ROYAL_THEME[id].accent)).size).toBe(4);
+
+    const manifest = JSON.parse(fs.readFileSync(ASSETS_MANIFEST, 'utf8'));
+    const manifestPaths = new Set(manifest.assets.map((a: { path: string }) => a.path));
+    const newIcons = [
+      'chess_queen',
+      'chess_king',
+      'chess_bishop',
+      'chess_rook',
+      'cards_fan',
+      'tokens_stack',
+      'sword',
+      'dice_shield',
+    ];
+    for (const icon of newIcons) {
+      const rel = `/assets/ui/${icon}.webp`;
+      const full = path.join(ASSETS_DIR, 'ui', `${icon}.webp`);
+      expect(manifestPaths.has(rel), `Missing ${rel} in assets-manifest.json`).toBe(true);
+      expect(fs.existsSync(full), `Missing ${full} on disk`).toBe(true);
+      expect(fs.statSync(full).size).toBeGreaterThan(0);
+    }
   });
 });

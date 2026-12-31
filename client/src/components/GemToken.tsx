@@ -7,16 +7,18 @@ interface GemTokenProps {
   showWishlistDot?: boolean;
 }
 
-export function GemToken({ gem, size = 40, showWishlistDot = false }: GemTokenProps) {
+export function GemToken({ gem, size, showWishlistDot = false }: GemTokenProps) {
   const meta = GEM_META[gem];
   return (
     <div
       className="gem-token-inner"
-      style={size ? { width: size, height: size, maxWidth: '90%', maxHeight: '90%' } : undefined}
+      style={size ? { width: size, height: size, maxWidth: '88%', maxHeight: '88%' } : undefined}
     >
       <span
         className="gem-token-halo"
-        style={{ boxShadow: `0 0 10px ${meta.color}66, inset 0 0 0 1.5px ${meta.color}aa` }}
+        style={{
+          boxShadow: `0 0 10px ${meta.color}77, inset 0 0 0 1.5px ${meta.color}bb`,
+        }}
         aria-hidden="true"
       />
       <img src={meta.img} alt={meta.label} className="gem-token-base" draggable={false} />

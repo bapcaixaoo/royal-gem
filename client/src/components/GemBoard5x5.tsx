@@ -14,41 +14,43 @@ import {
   type GemType,
   type GridPos,
 } from '@royal-gem/shared';
-import { GEM_META } from '../constants';
+import { BOARD_CELL_THEME, GEM_META } from '../constants';
 import { useGameStore } from '../store/gameStore';
 import { GameIcon } from './GameIcon';
 import { GemToken } from './GemToken';
 
-export function GemBoard5x5({ className = '' }: { className?: string }) {
+export function GemBoard5x5() {
   const {
     publicState,
     mySeat,
     mode,
-    hintEnabled,
     selectedPositions,
     privilegeMode,
     reserveTarget,
     inspectedCard,
     wishlistCardId,
+    moveLog,
     toggleSelectGem,
     clearSelection,
     cancelReserve,
     submitAction,
+    setShowLogPanel,
   } = useGameStore(
     useShallow((s) => ({
       publicState: s.publicState,
       mySeat: s.mySeat,
       mode: s.mode,
-      hintEnabled: s.hintEnabled,
       selectedPositions: s.selectedPositions,
       privilegeMode: s.privilegeMode,
       reserveTarget: s.reserveTarget,
       inspectedCard: s.inspectedCard,
       wishlistCardId: s.wishlistCardId,
+      moveLog: s.moveLog,
       toggleSelectGem: s.toggleSelectGem,
       clearSelection: s.clearSelection,
       cancelReserve: s.cancelReserve,
       submitAction: s.submitAction,
+      setShowLogPanel: s.setShowLogPanel,
     }))
   );
 
@@ -57,7 +59,7 @@ export function GemBoard5x5({ className = '' }: { className?: string }) {
 
   const viewerSeat = mode === 'local' ? publicState?.activeSeat ?? 0 : mySeat;
 
-  // Smart Gem Radar: highlight missing gem colors for the currently inspected OR pinned card
+  // Smart Gem Radar: highlight missing gem colors for inspected OR pinned wishlist card
   const radarCardId = inspectedCard?.card.id ?? wishlistCardId;
   const radarColors = useMemo(() => {
     const set = new Set<GemType>();
@@ -120,16 +122,6 @@ export function GemBoard5x5({ className = '' }: { className?: string }) {
   const refillSet = new Set(publicState.lastRefillPositions.map(posKey));
   const lastActionSet = new Set(publicState.lastActionCells.map(posKey));
 
-  const showBeginnerTip =
-    mode === 'bot' &&
-    hintEnabled &&
-    isMyTurn &&
-    publicState.phase === 'MAIN_ACTION' &&
-    publicState.turnNumber <= 4 &&
-    selectedPositions.length === 0 &&
-    !privilegeMode &&
-    !reserveTarget;
-
   function handlePointerDown(pos: GridPos, e: React.PointerEvent) {
     if (!isMyTurn) return;
     if (privilegeMode || reserveTarget || isTakeMatching) {
@@ -169,46 +161,40 @@ export function GemBoard5x5({ className = '' }: { className?: string }) {
   }
 
   return (
-    <div className={`board-pane ${className}`.trim()}>
-      {/* Smart Beginner Tip (Turns 1-2 only, auto-hides) */}
-      {showBeginnerTip && (
-        <div className="beginner-tip">
-          <GameIcon name="emote_idea" size={14} />
-          <span>
-            {publicState.turnNumber <= 2
-              ? 'Mẹo: Chạm hoặc vuốt chọn 2-3 viên thẳng hàng liền kề (tránh 3 cùng màu).'
-              : 'Mẹo: Chạm 1 thẻ bài để xem Radar viên ngọc đang thiếu ngay trên bảng!'}
-          </span>
-        </div>
-      )}
-
-      {/* Contextual hint/confirm strip above board */}
+    <section className="board-pane" aria-label="Bảng ngọc 5x5">
+      {/* Floating contextual status banner (non-shifting on mobile) */}
       {reserveTarget && (
-        <div className="context-bar info">
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-            <GameIcon name="gold" size={16} /> Chạm 1 viên Vàng để giữ bài!
-          </span>
-          <button className="btn btn-sm" style={{ flex: '0 0 auto' }} onClick={cancelReserve}>
-            Hủy
-          </button>
+        <div className="board-float-pill info">
+          <GameIcon name="gold" size={14} />
+          <span>Chạm 1 viên Vàng để giữ bài</span>
+          <button className="btn-pill-cancel" onClick={cancelReserve}>Hủy</button>
         </div>
       )}
 
       {privilegeMode && !reserveTarget && (
-        <div className="context-bar info">
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-            <GameIcon name="book_open" size={15} /> Chạm 1 viên ngọc (trừ Vàng) để dùng Cuộn
-          </span>
-          <button className="btn btn-sm" style={{ flex: '0 0 auto' }} onClick={clearSelection}>
-            Hủy
-          </button>
+        <div className="board-float-pill info">
+          <GameIcon name="book_open" size={13} />
+          <span>Chạm 1 viên (trừ Vàng) dùng Cuộn</span>
+          <button className="btn-pill-cancel" onClick={clearSelection}>Hủy</button>
         </div>
       )}
 
       {isTakeMatching && matchColor && (
-        <div className="context-bar info">
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-            <GameIcon name={matchColor} size={15} /> Lấy thêm 1 viên {GEM_META[matchColor].label}
+        <div className="board-float-pill info">
+          <GameIcon name={matchColor} size={14} />
+          <span>Lấy thêm 1 viên {GEM_META[matchColor].label}</span>
+        </div>
+      )}
+
+      {!reserveTarget && !privilegeMode && !isTakeMatching && selectedPositions.length > 0 && (willPenalize || excessAfterTake > 0 || !lineCheck.valid) && (
+        <div className={`board-float-pill ${!lineCheck.valid ? 'danger' : 'warn'}`}>
+          <GameIcon name={excessAfterTake > 0 ? 'pouch' : 'warning'} size={13} />
+          <span>
+            {!lineCheck.valid
+              ? lineCheck.reason
+              : willPenalize
+              ? 'Phạt tặng 1 Cuộn cho đối thủ!'
+              : `Vượt 10 ngọc (phải trả ${excessAfterTake} viên)`}
           </span>
         </div>
       )}
@@ -230,6 +216,7 @@ export function GemBoard5x5({ className = '' }: { className?: string }) {
             const isPrivTarget = Boolean(privilegeMode && gem && gem !== 'gold');
             const isMatchTarget = Boolean(isTakeMatching && gem === matchColor);
             const isLastAction = lastActionSet.has(key);
+            const isCenter = r === 2 && c === 2;
             const shouldDim =
               gem !== null &&
               ((reserveTarget && gem !== 'gold') ||
@@ -244,6 +231,7 @@ export function GemBoard5x5({ className = '' }: { className?: string }) {
 
             const isRefill = refillSet.has(key);
             const spiralOrderIdx = spiralIndexMap.get(key) ?? 0;
+            const cellTheme = gem ? BOARD_CELL_THEME[gem] : null;
 
             return (
               <button
@@ -252,11 +240,22 @@ export function GemBoard5x5({ className = '' }: { className?: string }) {
                 data-c={c}
                 disabled={!isMyTurn || gem === null}
                 onPointerDown={(e) => handlePointerDown(pos, e)}
-                style={isRefill ? { animationDelay: `${spiralOrderIdx * 24}ms` } : undefined}
+                style={{
+                  ...(cellTheme && !isSelected
+                    ? {
+                        background: cellTheme.bg,
+                        borderColor: cellTheme.border,
+                        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.16), 0 0 8px ${cellTheme.glow}`,
+                      }
+                    : undefined),
+                  ...(isRefill ? { animationDelay: `${spiralOrderIdx * 24}ms` } : undefined),
+                }}
                 className={[
                   'gem-cell',
-                  gem === null ? 'empty' : '',
+                  gem ? `gem-cell-${gem}` : 'empty',
+                  isCenter && !gem ? 'center-spiral' : '',
                   isSelected ? 'selected' : '',
+                  isSelected && willPenalize ? 'penalty-warning' : '',
                   isValidNext || isMatchTarget ? 'valid-next' : '',
                   isGoldTarget ? 'gold-target' : '',
                   isPrivTarget ? 'priv-target' : '',
@@ -268,42 +267,35 @@ export function GemBoard5x5({ className = '' }: { className?: string }) {
                   .join(' ')}
                 aria-label={gem ? `${GEM_META[gem].label} (${r},${c})` : 'Ô trống'}
               >
-                {gem && (
-                  <GemToken
-                    gem={gem}
-                    size={42}
-                    showWishlistDot={radarColors.has(gem)}
-                  />
+                {gem ? (
+                  <GemToken gem={gem} showWishlistDot={radarColors.has(gem)} />
+                ) : isCenter ? (
+                  <span className="spiral-center-mark" aria-hidden="true">
+                    <GameIcon name="arrow_clockwise" size={14} />
+                  </span>
+                ) : null}
+                {isSelected && (
+                  <span className={`gem-order-num ${willPenalize ? 'penalty' : ''}`}>
+                    {selIdx + 1}
+                  </span>
                 )}
-                {isSelected && <span className="gem-order-num">{selIdx + 1}</span>}
               </button>
             );
           })
         )}
       </div>
 
-      {/* Selection confirm / penalty & over-cap warning bar */}
+      {/* Inline confirm action strip shown on Desktop >= 1024px (mobile uses bottom Thumb Dock CTA) */}
       {selectedPositions.length > 0 && !privilegeMode && !reserveTarget && (
-        <div className={`context-bar ${willPenalize || excessAfterTake > 0 ? 'warn' : ''}`}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-            {willPenalize && (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11 }}>
-                <GameIcon name="warning" size={14} /> Sẽ tặng Cuộn cho đối thủ!
-              </span>
-            )}
-            {excessAfterTake > 0 && (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11 }}>
-                <GameIcon name="pouch" size={13} /> Vượt 10 ngọc (phải trả {excessAfterTake} viên)
-              </span>
-            )}
-            {!willPenalize && excessAfterTake === 0 && !lineCheck.valid && (
-              <span style={{ color: 'var(--danger)', fontSize: 11 }}>{lineCheck.reason}</span>
-            )}
-            {!willPenalize && excessAfterTake === 0 && lineCheck.valid && (
-              <span>Đã chọn {selectedPositions.length} viên</span>
-            )}
-          </div>
-          <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
+        <div className={`desktop-board-confirm ${willPenalize || excessAfterTake > 0 ? 'warn' : ''}`}>
+          <span>
+            {willPenalize
+              ? 'Cảnh báo: Sẽ tặng Cuộn cho đối thủ!'
+              : !lineCheck.valid
+              ? lineCheck.reason
+              : `Đã chọn ${selectedPositions.length} viên`}
+          </span>
+          <div style={{ display: 'flex', gap: 6 }}>
             <button className="btn btn-sm" style={{ flex: '0 0 auto' }} onClick={clearSelection}>
               Bỏ
             </button>
@@ -313,11 +305,22 @@ export function GemBoard5x5({ className = '' }: { className?: string }) {
               disabled={!lineCheck.valid}
               onClick={() => submitAction({ type: 'TAKE_GEMS', positions: selectedPositions })}
             >
-              Lấy ({selectedPositions.length})
+              Xác nhận lấy ({selectedPositions.length})
             </button>
           </div>
         </div>
       )}
-    </div>
+
+      {/* Compact Move Log visible on Desktop right column only */}
+      {moveLog.length > 0 && (
+        <button className="desktop-log-ticker" onClick={() => setShowLogPanel(true)}>
+          {moveLog.slice(0, 3).map((entry, idx) => (
+            <span key={entry.id} style={{ opacity: idx === 0 ? 1 : 0.68 }}>
+              · {entry.text}
+            </span>
+          ))}
+        </button>
+      )}
+    </section>
   );
 }

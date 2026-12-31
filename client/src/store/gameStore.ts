@@ -346,9 +346,9 @@ interface GameStoreState {
   showRoyalDrawer: boolean;
   showEmotePicker: boolean;
   showLogPanel: boolean;
+  showCollectionDrawer: boolean;
   showPuzzleList: boolean;
   showMedalsModal: boolean;
-  mobileTab: 'board' | 'market';
   stats: PlayerStats;
   newlyUnlockedMedals: string[];
 
@@ -366,12 +366,12 @@ interface GameStoreState {
   setDifficulty: (diff: AiDifficulty) => void;
   setHintEnabled: (val: boolean) => void;
   setTimerSeconds: (sec: TurnTimerSeconds) => void;
-  setMobileTab: (tab: 'board' | 'market') => void;
   setShowIntro: (show: boolean) => void;
   setShowOpponentDrawer: (show: boolean) => void;
   setShowRoyalDrawer: (show: boolean) => void;
   setShowEmotePicker: (show: boolean) => void;
   setShowLogPanel: (show: boolean) => void;
+  setShowCollectionDrawer: (show: boolean) => void;
   setShowPuzzleList: (show: boolean) => void;
   setShowMedalsModal: (show: boolean) => void;
   setPuzzleShowHint: (show: boolean) => void;
@@ -710,9 +710,9 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     showRoyalDrawer: false,
     showEmotePicker: false,
     showLogPanel: false,
+    showCollectionDrawer: false,
     showPuzzleList: false,
     showMedalsModal: false,
-    mobileTab: 'board',
     stats: loadStats(),
     newlyUnlockedMedals: [],
 
@@ -730,7 +730,6 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     setDifficulty: (difficulty) => set({ difficulty }),
     setHintEnabled: (hintEnabled) => set({ hintEnabled }),
     setTimerSeconds: (timerSeconds) => set({ timerSeconds }),
-    setMobileTab: (mobileTab) => set({ mobileTab }),
     setShowIntro: (showIntro) => {
       if (!showIntro) markIntroSeen();
       set({ showIntro });
@@ -739,6 +738,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     setShowRoyalDrawer: (showRoyalDrawer) => set({ showRoyalDrawer }),
     setShowEmotePicker: (showEmotePicker) => set({ showEmotePicker }),
     setShowLogPanel: (showLogPanel) => set({ showLogPanel }),
+    setShowCollectionDrawer: (showCollectionDrawer) => set({ showCollectionDrawer }),
     setShowPuzzleList: (showPuzzleList) => set({ showPuzzleList }),
     setShowMedalsModal: (showMedalsModal) => set({ showMedalsModal }),
     setPuzzleShowHint: (puzzleShowHint) => set({ puzzleShowHint }),
@@ -746,7 +746,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     toggleWishlist: (cardId) =>
       set((s) => ({ wishlistCardId: s.wishlistCardId === cardId ? null : cardId })),
     pinWishlistAndShowBoard: (cardId) =>
-      set({ wishlistCardId: cardId, inspectedCard: null, mobileTab: 'board' }),
+      set({ wishlistCardId: cardId, inspectedCard: null }),
     toggleSfxMute: () => set({ sfxMuted: audioManager.toggleSfxMute() }),
     toggleBgmMute: () => set({ bgmMuted: audioManager.toggleBgmMute() }),
     clearError: () => set({ toastError: null }),
@@ -785,7 +785,6 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         activePuzzleId: null,
         puzzleFailed: false,
         newlyUnlockedMedals: [],
-        mobileTab: 'board',
       });
     },
 
@@ -817,7 +816,6 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         activePuzzleId: null,
         puzzleFailed: false,
         newlyUnlockedMedals: [],
-        mobileTab: 'board',
       });
     },
 
@@ -851,7 +849,6 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         moveLog: [{ id: logSeq++, text: `Màn ${puzzle.number}: ${puzzle.title}` }],
         showPrivacyCurtain: false,
         newlyUnlockedMedals: [],
-        mobileTab: 'market',
       });
     },
 
@@ -1069,7 +1066,6 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         inspectedCard: null,
         selectedPositions: [],
         privilegeMode: false,
-        mobileTab: 'board',
       });
     },
 
@@ -1131,6 +1127,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         showRoyalDrawer: false,
         showEmotePicker: false,
         showLogPanel: false,
+        showCollectionDrawer: false,
         waitingForOpponent: false,
         turnDeadlineMs: null,
         activePuzzleId: null,

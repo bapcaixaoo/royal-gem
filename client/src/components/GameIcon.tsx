@@ -3,6 +3,7 @@ interface GameIconProps {
   size?: number;
   className?: string;
   white?: boolean;
+  dark?: boolean;
   alt?: string;
 }
 
@@ -17,7 +18,14 @@ const GEM_ICONS = new Set([
   'gold_coin',
 ]);
 
-export function GameIcon({ name, size = 18, className = '', white = false, alt = '' }: GameIconProps) {
+export function GameIcon({
+  name,
+  size = 18,
+  className = '',
+  white = false,
+  dark = false,
+  alt = '',
+}: GameIconProps) {
   const src = GEM_ICONS.has(name) ? `/assets/gems/${name}.webp` : `/assets/ui/${name}.webp`;
   return (
     <img
@@ -25,7 +33,7 @@ export function GameIcon({ name, size = 18, className = '', white = false, alt =
       alt={alt}
       width={size}
       height={size}
-      className={`icon-img ${white ? 'icon-tinted-white' : ''} ${className}`.trim()}
+      className={`icon-img ${white ? 'icon-tinted-white' : ''} ${dark ? 'icon-tinted-dark' : ''} ${className}`.trim()}
       draggable={false}
     />
   );
