@@ -1,0 +1,683 @@
+{
+  "generatedAt": "2026-12-31T16:55:18.996Z",
+  "totalCount": 107,
+  "totalRawBytes": 1856570,
+  "totalCompressedBytes": 280327,
+  "limitBytes": 3670016,
+  "categories": {
+    "gems": {
+      "count": 8,
+      "rawBytes": 15281,
+      "compressedBytes": 10050
+    },
+    "chips": {
+      "count": 5,
+      "rawBytes": 8537,
+      "compressedBytes": 8514
+    },
+    "cards": {
+      "count": 4,
+      "rawBytes": 4141,
+      "compressedBytes": 2748
+    },
+    "ui": {
+      "count": 60,
+      "rawBytes": 345339,
+      "compressedBytes": 55786
+    },
+    "vfx": {
+      "count": 12,
+      "rawBytes": 97995,
+      "compressedBytes": 112638
+    },
+    "audio": {
+      "count": 18,
+      "rawBytes": 1385277,
+      "compressedBytes": 90591
+    }
+  },
+  "assets": [
+    {
+      "path": "/assets/gems/ruby.webp",
+      "category": "gems",
+      "rawBytes": 1926,
+      "compressedBytes": 1262
+    },
+    {
+      "path": "/assets/gems/sapphire.webp",
+      "category": "gems",
+      "rawBytes": 1956,
+      "compressedBytes": 1258
+    },
+    {
+      "path": "/assets/gems/emerald.webp",
+      "category": "gems",
+      "rawBytes": 2119,
+      "compressedBytes": 1440
+    },
+    {
+      "path": "/assets/gems/diamond.webp",
+      "category": "gems",
+      "rawBytes": 1834,
+      "compressedBytes": 1178
+    },
+    {
+      "path": "/assets/gems/onyx.webp",
+      "category": "gems",
+      "rawBytes": 1853,
+      "compressedBytes": 960
+    },
+    {
+      "path": "/assets/gems/pearl.webp",
+      "category": "gems",
+      "rawBytes": 1848,
+      "compressedBytes": 1010
+    },
+    {
+      "path": "/assets/gems/gold.webp",
+      "category": "gems",
+      "rawBytes": 1730,
+      "compressedBytes": 1476
+    },
+    {
+      "path": "/assets/gems/gold_coin.webp",
+      "category": "gems",
+      "rawBytes": 2015,
+      "compressedBytes": 1466
+    },
+    {
+      "path": "/assets/chips/ruby.webp",
+      "category": "chips",
+      "rawBytes": 2015,
+      "compressedBytes": 2030
+    },
+    {
+      "path": "/assets/chips/sapphire.webp",
+      "category": "chips",
+      "rawBytes": 1596,
+      "compressedBytes": 1632
+    },
+    {
+      "path": "/assets/chips/emerald.webp",
+      "category": "chips",
+      "rawBytes": 1576,
+      "compressedBytes": 1636
+    },
+    {
+      "path": "/assets/chips/diamond.webp",
+      "category": "chips",
+      "rawBytes": 1477,
+      "compressedBytes": 1510
+    },
+    {
+      "path": "/assets/chips/onyx.webp",
+      "category": "chips",
+      "rawBytes": 1873,
+      "compressedBytes": 1706
+    },
+    {
+      "path": "/assets/cards/back_t1.webp",
+      "category": "cards",
+      "rawBytes": 829,
+      "compressedBytes": 602
+    },
+    {
+      "path": "/assets/cards/back_t2.webp",
+      "category": "cards",
+      "rawBytes": 827,
+      "compressedBytes": 644
+    },
+    {
+      "path": "/assets/cards/back_t3.webp",
+      "category": "cards",
+      "rawBytes": 826,
+      "compressedBytes": 642
+    },
+    {
+      "path": "/assets/cards/back_royal.webp",
+      "category": "cards",
+      "rawBytes": 1659,
+      "compressedBytes": 860
+    },
+    {
+      "path": "/assets/ui/crown_a.webp",
+      "category": "ui",
+      "rawBytes": 1017,
+      "compressedBytes": 1024
+    },
+    {
+      "path": "/assets/ui/crown_b.webp",
+      "category": "ui",
+      "rawBytes": 1024,
+      "compressedBytes": 1100
+    },
+    {
+      "path": "/assets/ui/suit_diamonds.webp",
+      "category": "ui",
+      "rawBytes": 834,
+      "compressedBytes": 692
+    },
+    {
+      "path": "/assets/ui/suit_hearts.webp",
+      "category": "ui",
+      "rawBytes": 798,
+      "compressedBytes": 748
+    },
+    {
+      "path": "/assets/ui/suit_clubs.webp",
+      "category": "ui",
+      "rawBytes": 824,
+      "compressedBytes": 810
+    },
+    {
+      "path": "/assets/ui/suit_spades.webp",
+      "category": "ui",
+      "rawBytes": 803,
+      "compressedBytes": 844
+    },
+    {
+      "path": "/assets/ui/hexagon.webp",
+      "category": "ui",
+      "rawBytes": 715,
+      "compressedBytes": 634
+    },
+    {
+      "path": "/assets/ui/rhombus.webp",
+      "category": "ui",
+      "rawBytes": 873,
+      "compressedBytes": 538
+    },
+    {
+      "path": "/assets/ui/card_add.webp",
+      "category": "ui",
+      "rawBytes": 1056,
+      "compressedBytes": 1166
+    },
+    {
+      "path": "/assets/ui/cards_stack.webp",
+      "category": "ui",
+      "rawBytes": 1121,
+      "compressedBytes": 1158
+    },
+    {
+      "path": "/assets/ui/cards_shuffle.webp",
+      "category": "ui",
+      "rawBytes": 1385,
+      "compressedBytes": 1504
+    },
+    {
+      "path": "/assets/ui/arrow_rotate.webp",
+      "category": "ui",
+      "rawBytes": 1137,
+      "compressedBytes": 1278
+    },
+    {
+      "path": "/assets/ui/arrow_clockwise.webp",
+      "category": "ui",
+      "rawBytes": 1046,
+      "compressedBytes": 1124
+    },
+    {
+      "path": "/assets/ui/hand_token.webp",
+      "category": "ui",
+      "rawBytes": 958,
+      "compressedBytes": 1056
+    },
+    {
+      "path": "/assets/ui/hand_card.webp",
+      "category": "ui",
+      "rawBytes": 1003,
+      "compressedBytes": 918
+    },
+    {
+      "path": "/assets/ui/lock_closed.webp",
+      "category": "ui",
+      "rawBytes": 697,
+      "compressedBytes": 766
+    },
+    {
+      "path": "/assets/ui/award.webp",
+      "category": "ui",
+      "rawBytes": 1460,
+      "compressedBytes": 1594
+    },
+    {
+      "path": "/assets/ui/book_open.webp",
+      "category": "ui",
+      "rawBytes": 767,
+      "compressedBytes": 1148
+    },
+    {
+      "path": "/assets/ui/hourglass.webp",
+      "category": "ui",
+      "rawBytes": 1046,
+      "compressedBytes": 1030
+    },
+    {
+      "path": "/assets/ui/pouch.webp",
+      "category": "ui",
+      "rawBytes": 999,
+      "compressedBytes": 1018
+    },
+    {
+      "path": "/assets/ui/token_add.webp",
+      "category": "ui",
+      "rawBytes": 1045,
+      "compressedBytes": 1234
+    },
+    {
+      "path": "/assets/ui/token_give.webp",
+      "category": "ui",
+      "rawBytes": 1138,
+      "compressedBytes": 1202
+    },
+    {
+      "path": "/assets/ui/token_remove.webp",
+      "category": "ui",
+      "rawBytes": 1145,
+      "compressedBytes": 1312
+    },
+    {
+      "path": "/assets/ui/shield.webp",
+      "category": "ui",
+      "rawBytes": 913,
+      "compressedBytes": 864
+    },
+    {
+      "path": "/assets/ui/tag_1.webp",
+      "category": "ui",
+      "rawBytes": 591,
+      "compressedBytes": 524
+    },
+    {
+      "path": "/assets/ui/tag_2.webp",
+      "category": "ui",
+      "rawBytes": 645,
+      "compressedBytes": 584
+    },
+    {
+      "path": "/assets/ui/tag_3.webp",
+      "category": "ui",
+      "rawBytes": 651,
+      "compressedBytes": 576
+    },
+    {
+      "path": "/assets/ui/tag_4.webp",
+      "category": "ui",
+      "rawBytes": 634,
+      "compressedBytes": 560
+    },
+    {
+      "path": "/assets/ui/tag_5.webp",
+      "category": "ui",
+      "rawBytes": 644,
+      "compressedBytes": 574
+    },
+    {
+      "path": "/assets/ui/tag_6.webp",
+      "category": "ui",
+      "rawBytes": 647,
+      "compressedBytes": 572
+    },
+    {
+      "path": "/assets/ui/tag_7.webp",
+      "category": "ui",
+      "rawBytes": 631,
+      "compressedBytes": 564
+    },
+    {
+      "path": "/assets/ui/tag_8.webp",
+      "category": "ui",
+      "rawBytes": 656,
+      "compressedBytes": 592
+    },
+    {
+      "path": "/assets/ui/tag_9.webp",
+      "category": "ui",
+      "rawBytes": 650,
+      "compressedBytes": 578
+    },
+    {
+      "path": "/assets/ui/tag_10.webp",
+      "category": "ui",
+      "rawBytes": 700,
+      "compressedBytes": 670
+    },
+    {
+      "path": "/assets/ui/trophy.webp",
+      "category": "ui",
+      "rawBytes": 15290,
+      "compressedBytes": 622
+    },
+    {
+      "path": "/assets/ui/star.webp",
+      "category": "ui",
+      "rawBytes": 15648,
+      "compressedBytes": 676
+    },
+    {
+      "path": "/assets/ui/audio_on.webp",
+      "category": "ui",
+      "rawBytes": 15628,
+      "compressedBytes": 678
+    },
+    {
+      "path": "/assets/ui/audio_off.webp",
+      "category": "ui",
+      "rawBytes": 15311,
+      "compressedBytes": 442
+    },
+    {
+      "path": "/assets/ui/multiplayer.webp",
+      "category": "ui",
+      "rawBytes": 15819,
+      "compressedBytes": 828
+    },
+    {
+      "path": "/assets/ui/singleplayer.webp",
+      "category": "ui",
+      "rawBytes": 15663,
+      "compressedBytes": 636
+    },
+    {
+      "path": "/assets/ui/home.webp",
+      "category": "ui",
+      "rawBytes": 15222,
+      "compressedBytes": 510
+    },
+    {
+      "path": "/assets/ui/return.webp",
+      "category": "ui",
+      "rawBytes": 15821,
+      "compressedBytes": 816
+    },
+    {
+      "path": "/assets/ui/information.webp",
+      "category": "ui",
+      "rawBytes": 15443,
+      "compressedBytes": 516
+    },
+    {
+      "path": "/assets/ui/checkmark.webp",
+      "category": "ui",
+      "rawBytes": 15751,
+      "compressedBytes": 678
+    },
+    {
+      "path": "/assets/ui/cross.webp",
+      "category": "ui",
+      "rawBytes": 15480,
+      "compressedBytes": 676
+    },
+    {
+      "path": "/assets/ui/warning.webp",
+      "category": "ui",
+      "rawBytes": 15751,
+      "compressedBytes": 712
+    },
+    {
+      "path": "/assets/ui/share2.webp",
+      "category": "ui",
+      "rawBytes": 15913,
+      "compressedBytes": 896
+    },
+    {
+      "path": "/assets/ui/gear.webp",
+      "category": "ui",
+      "rawBytes": 16228,
+      "compressedBytes": 1098
+    },
+    {
+      "path": "/assets/ui/arrow_left.webp",
+      "category": "ui",
+      "rawBytes": 15286,
+      "compressedBytes": 486
+    },
+    {
+      "path": "/assets/ui/arrow_right.webp",
+      "category": "ui",
+      "rawBytes": 15282,
+      "compressedBytes": 484
+    },
+    {
+      "path": "/assets/ui/diamond.webp",
+      "category": "ui",
+      "rawBytes": 15634,
+      "compressedBytes": 588
+    },
+    {
+      "path": "/assets/ui/coin.webp",
+      "category": "ui",
+      "rawBytes": 16174,
+      "compressedBytes": 1114
+    },
+    {
+      "path": "/assets/ui/user_robot.webp",
+      "category": "ui",
+      "rawBytes": 15570,
+      "compressedBytes": 650
+    },
+    {
+      "path": "/assets/ui/flag.webp",
+      "category": "ui",
+      "rawBytes": 15515,
+      "compressedBytes": 574
+    },
+    {
+      "path": "/assets/ui/emote_face_happy.webp",
+      "category": "ui",
+      "rawBytes": 433,
+      "compressedBytes": 1836
+    },
+    {
+      "path": "/assets/ui/emote_idea.webp",
+      "category": "ui",
+      "rawBytes": 458,
+      "compressedBytes": 1830
+    },
+    {
+      "path": "/assets/ui/emote_exclamation.webp",
+      "category": "ui",
+      "rawBytes": 412,
+      "compressedBytes": 1838
+    },
+    {
+      "path": "/assets/ui/emote_star.webp",
+      "category": "ui",
+      "rawBytes": 450,
+      "compressedBytes": 1898
+    },
+    {
+      "path": "/assets/ui/emote_laugh.webp",
+      "category": "ui",
+      "rawBytes": 426,
+      "compressedBytes": 2190
+    },
+    {
+      "path": "/assets/ui/emote_drops.webp",
+      "category": "ui",
+      "rawBytes": 478,
+      "compressedBytes": 1958
+    },
+    {
+      "path": "/assets/vfx/gem_pickup.webp",
+      "category": "vfx",
+      "rawBytes": 3271,
+      "compressedBytes": 3258
+    },
+    {
+      "path": "/assets/vfx/card_reveal.webp",
+      "category": "vfx",
+      "rawBytes": 14528,
+      "compressedBytes": 13194
+    },
+    {
+      "path": "/assets/vfx/board_refill.webp",
+      "category": "vfx",
+      "rawBytes": 11139,
+      "compressedBytes": 10172
+    },
+    {
+      "path": "/assets/vfx/buy_ruby.webp",
+      "category": "vfx",
+      "rawBytes": 5646,
+      "compressedBytes": 9582
+    },
+    {
+      "path": "/assets/vfx/buy_sapphire.webp",
+      "category": "vfx",
+      "rawBytes": 5511,
+      "compressedBytes": 9042
+    },
+    {
+      "path": "/assets/vfx/buy_emerald.webp",
+      "category": "vfx",
+      "rawBytes": 5789,
+      "compressedBytes": 8718
+    },
+    {
+      "path": "/assets/vfx/buy_diamond.webp",
+      "category": "vfx",
+      "rawBytes": 5593,
+      "compressedBytes": 9458
+    },
+    {
+      "path": "/assets/vfx/buy_onyx.webp",
+      "category": "vfx",
+      "rawBytes": 4984,
+      "compressedBytes": 7126
+    },
+    {
+      "path": "/assets/vfx/royal_claim.webp",
+      "category": "vfx",
+      "rawBytes": 4295,
+      "compressedBytes": 8220
+    },
+    {
+      "path": "/assets/vfx/privilege_use.webp",
+      "category": "vfx",
+      "rawBytes": 4824,
+      "compressedBytes": 8946
+    },
+    {
+      "path": "/assets/vfx/victory_complete.webp",
+      "category": "vfx",
+      "rawBytes": 26390,
+      "compressedBytes": 19234
+    },
+    {
+      "path": "/assets/vfx/victory_stars.webp",
+      "category": "vfx",
+      "rawBytes": 6025,
+      "compressedBytes": 5688
+    },
+    {
+      "path": "/assets/audio/gem_select_1.mp3",
+      "category": "audio",
+      "rawBytes": 10670,
+      "compressedBytes": 1924
+    },
+    {
+      "path": "/assets/audio/gem_select_2.mp3",
+      "category": "audio",
+      "rawBytes": 9711,
+      "compressedBytes": 1506
+    },
+    {
+      "path": "/assets/audio/gem_take.mp3",
+      "category": "audio",
+      "rawBytes": 10689,
+      "compressedBytes": 2133
+    },
+    {
+      "path": "/assets/audio/card_buy.mp3",
+      "category": "audio",
+      "rawBytes": 21967,
+      "compressedBytes": 2551
+    },
+    {
+      "path": "/assets/audio/card_reserve.mp3",
+      "category": "audio",
+      "rawBytes": 17704,
+      "compressedBytes": 2342
+    },
+    {
+      "path": "/assets/audio/card_flip.mp3",
+      "category": "audio",
+      "rawBytes": 18444,
+      "compressedBytes": 1715
+    },
+    {
+      "path": "/assets/audio/board_refill.mp3",
+      "category": "audio",
+      "rawBytes": 46827,
+      "compressedBytes": 11537
+    },
+    {
+      "path": "/assets/audio/royal_claim.mp3",
+      "category": "audio",
+      "rawBytes": 25394,
+      "compressedBytes": 6731
+    },
+    {
+      "path": "/assets/audio/privilege_gain.mp3",
+      "category": "audio",
+      "rawBytes": 18248,
+      "compressedBytes": 6313
+    },
+    {
+      "path": "/assets/audio/privilege_use.mp3",
+      "category": "audio",
+      "rawBytes": 8273,
+      "compressedBytes": 1715
+    },
+    {
+      "path": "/assets/audio/steal_gem.mp3",
+      "category": "audio",
+      "rawBytes": 13615,
+      "compressedBytes": 3596
+    },
+    {
+      "path": "/assets/audio/extra_turn.mp3",
+      "category": "audio",
+      "rawBytes": 11618,
+      "compressedBytes": 3596
+    },
+    {
+      "path": "/assets/audio/ui_confirm.mp3",
+      "category": "audio",
+      "rawBytes": 8968,
+      "compressedBytes": 2969
+    },
+    {
+      "path": "/assets/audio/ui_error.mp3",
+      "category": "audio",
+      "rawBytes": 7373,
+      "compressedBytes": 1924
+    },
+    {
+      "path": "/assets/audio/emote_ping.mp3",
+      "category": "audio",
+      "rawBytes": 6317,
+      "compressedBytes": 1297
+    },
+    {
+      "path": "/assets/audio/ui_click.mp3",
+      "category": "audio",
+      "rawBytes": 4983,
+      "compressedBytes": 1297
+    },
+    {
+      "path": "/assets/audio/match_win.mp3",
+      "category": "audio",
+      "rawBytes": 668238,
+      "compressedBytes": 17286
+    },
+    {
+      "path": "/assets/audio/match_lose.mp3",
+      "category": "audio",
+      "rawBytes": 476238,
+      "compressedBytes": 20159
+    }
+  ]
+}

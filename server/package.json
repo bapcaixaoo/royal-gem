@@ -1,0 +1,23 @@
+{
+  "name": "@royal-gem/server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node --max-old-space-size=384 dist/index.js"
+  },
+  "dependencies": {
+    "@royal-gem/shared": "1.0.0",
+    "compression": "^1.8.0",
+    "express": "^4.21.2",
+    "ws": "^8.18.1"
+  },
+  "devDependencies": {
+    "@types/compression": "^1.7.5",
+    "@types/express": "^5.0.1",
+    "@types/node": "^22.13.9",
+    "@types/ws": "^8.5.14"
+  }
+}
