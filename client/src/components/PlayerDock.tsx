@@ -1,6 +1,7 @@
 import { useShallow } from 'zustand/react/shallow';
 import {
   ALL_GEMS,
+  countNonGoldGems,
   getPlayerThreats,
   hasEmptyCell,
   totalGemCount,
@@ -52,7 +53,7 @@ export function PlayerDock() {
   const gemTotal = totalGemCount(me.gems);
   const isMyTurn = publicState.activeSeat === viewerSeat && publicState.phase === 'MAIN_ACTION';
   const canRefill = isMyTurn && publicState.bagCount > 0 && hasEmptyCell(publicState.board);
-  const canUsePriv = isMyTurn && me.privileges > 0;
+  const canUsePriv = isMyTurn && me.privileges > 0 && countNonGoldGems(publicState.board) > 0;
 
   const hasSelection = selectedPositions.length > 0 && !privilegeMode && !reserveTarget;
   const lineCheck = hasSelection

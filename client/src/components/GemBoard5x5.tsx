@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import {
   NON_GOLD_GEMS,
@@ -57,6 +57,21 @@ export function GemBoard5x5() {
   const draggingRef = useRef(false);
   const visitedRef = useRef<Set<string>>(new Set());
 
+  useEffect(() => {
+    const endDrag = () => {
+      draggingRef.current = false;
+      visitedRef.current.clear();
+    };
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+    window.addEventListener('blur', endDrag);
+    return () => {
+      window.removeEventListener('pointerup', endDrag);
+      window.removeEventListener('pointercancel', endDrag);
+      window.removeEventListener('blur', endDrag);
+    };
+  }, []);
+
   const viewerSeat = mode === 'local' ? publicState?.activeSeat ?? 0 : mySeat;
 
   // Smart Gem Radar: highlight missing gem colors for inspected OR pinned wishlist card
@@ -98,6 +113,8 @@ export function GemBoard5x5() {
   const me = publicState.players[viewerSeat];
   const isMyTurn = publicState.activeSeat === viewerSeat;
   const isTakeMatching = publicState.phase === 'RESOLVE_TAKE_MATCHING';
+  const canInteractBoard =
+    isMyTurn && (publicState.phase === 'MAIN_ACTION' || isTakeMatching);
   const matchColor =
     isTakeMatching && publicState.pendingEffects[0]?.type === 'take_matching_gem'
       ? publicState.pendingEffects[0].color
@@ -123,7 +140,9 @@ export function GemBoard5x5() {
   const lastActionSet = new Set(publicState.lastActionCells.map(posKey));
 
   function handlePointerDown(pos: GridPos, e: React.PointerEvent) {
-    if (!isMyTurn) return;
+    if (!canInteractBoard) return;
+    if (!e.isPrimary) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (privilegeMode || reserveTarget || isTakeMatching) {
       toggleSelectGem(pos);
       return;
@@ -139,7 +158,10 @@ export function GemBoard5x5() {
   }
 
   function handlePointerMove(e: React.PointerEvent) {
-    if (!draggingRef.current || !isMyTurn || privilegeMode || reserveTarget || isTakeMatching) return;
+    if (!draggingRef.current) return;
+    const st = useGameStore.getState();
+    const pub = st.publicState;
+    if (!pub || pub.phase !== 'MAIN_ACTION' || st.privilegeMode || st.reserveTarget) return;
     const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
     const cell = el?.closest('[data-r][data-c]') as HTMLElement | null;
     if (!cell) return;
@@ -148,11 +170,7 @@ export function GemBoard5x5() {
     const key = `${r},${c}`;
     if (visitedRef.current.has(key)) return;
     visitedRef.current.add(key);
-    const pos: GridPos = [r, c];
-    const nextCheck = validateGemLine(publicState!.board, [...selectedPositions, pos]);
-    if (nextCheck.valid) {
-      toggleSelectGem(pos);
-    }
+    st.extendSelectGem([r, c]);
   }
 
   function handlePointerUp() {
@@ -238,8 +256,14 @@ export function GemBoard5x5() {
                 key={key}
                 data-r={r}
                 data-c={c}
-                disabled={!isMyTurn || gem === null}
+                disabled={!canInteractBoard || gem === null}
                 onPointerDown={(e) => handlePointerDown(pos, e)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    toggleSelectGem(pos);
+                  }
+                }}
                 style={{
                   ...(cellTheme && !isSelected
                     ? {

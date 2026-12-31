@@ -4,10 +4,13 @@ import {
   applyAction,
   chooseAiAction,
   cloneState,
+  countNonGoldGems,
   createInitialState,
   findGemsOfType,
   getPuzzleById,
+  pickSafeFallbackAction,
   sanitizeStateForSeat,
+  validateGemLine,
   type AiDifficulty,
   type CardDef,
   type CardTier,
@@ -397,6 +400,7 @@ interface GameStoreState {
   backToLobby: () => void;
 
   toggleSelectGem: (pos: GridPos) => void;
+  extendSelectGem: (pos: GridPos) => void;
   setSelectedPositions: (positions: GridPos[]) => void;
   clearSelection: () => void;
   togglePrivilegeMode: () => void;
@@ -529,7 +533,12 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         const action = chooseAiAction(cur.localState, cur.difficulty);
         applyLocalAction(action);
       } catch {
-        // ignore if state changed
+        try {
+          const fallback = pickSafeFallbackAction(cur.localState);
+          applyLocalAction(fallback);
+        } catch {
+          // ignore if state changed
+        }
       }
     }, 520);
   }
@@ -992,13 +1001,24 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       const pub = cur.publicState;
       if (!pub) return;
 
+      const viewerSeat = cur.mode === 'local' ? pub.activeSeat : cur.mySeat;
+      if (pub.activeSeat !== viewerSeat) return;
+
+      const gem = pub.board[pos[0]]?.[pos[1]];
+
       if (pub.phase === 'RESOLVE_TAKE_MATCHING') {
+        const effect = pub.pendingEffects[0];
+        if (effect?.type !== 'take_matching_gem') return;
+        if (gem !== effect.color) {
+          showErrorToast(`Vui lòng chọn viên ${GEM_META[effect.color].label} đang phát sáng.`);
+          return;
+        }
         cur.submitAction({ type: 'RESOLVE_TAKE_MATCHING', pos });
         return;
       }
 
       if (cur.reserveTarget) {
-        if (pub.board[pos[0]][pos[1]] !== 'gold') {
+        if (gem !== 'gold') {
           showErrorToast('Hãy chọn 1 viên Vàng trên bảng để giữ bài.');
           return;
         }
@@ -1012,30 +1032,87 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       }
 
       if (cur.privilegeMode) {
+        if (!gem || gem === 'gold') {
+          showErrorToast('Cuộn Đặc Quyền không thể lấy ngọc Vàng.');
+          return;
+        }
         cur.submitAction({ type: 'USE_PRIVILEGE', pos });
+        return;
+      }
+
+      if (pub.phase !== 'MAIN_ACTION') return;
+      if (!gem) return;
+
+      if (gem === 'gold') {
+        showErrorToast('Ngọc Vàng chỉ nhận khi Giữ bài (chạm thẻ bài -> Giữ +1 Vàng).');
         return;
       }
 
       const exists = cur.selectedPositions.findIndex((p) => p[0] === pos[0] && p[1] === pos[1]);
       if (exists !== -1) {
-        const next = cur.selectedPositions.filter((_, i) => i !== exists);
-        audioManager.play('gem_select_1', { volume: 0.4 });
+        let next = cur.selectedPositions.filter((_, i) => i !== exists);
+        if (next.length >= 2 && !validateGemLine(pub.board, next).valid) {
+          next = cur.selectedPositions.slice(0, exists);
+        }
         set({ selectedPositions: next });
+        audioManager.play('gem_select_1', { volume: 0.4 });
         return;
       }
-      if (cur.selectedPositions.length >= 3) return;
-      const next = [...cur.selectedPositions, pos];
+
+      const canExtend =
+        cur.selectedPositions.length > 0 &&
+        cur.selectedPositions.length < 3 &&
+        validateGemLine(pub.board, [...cur.selectedPositions, pos]).valid;
+      const next = canExtend ? [...cur.selectedPositions, pos] : [pos];
+
+      set({ selectedPositions: next });
       audioManager.play(next.length % 2 === 1 ? 'gem_select_1' : 'gem_select_2', {
         volume: 0.5,
         playbackRate: 0.92 + next.length * 0.08,
       });
       audioManager.vibrate(10);
+    },
+
+    extendSelectGem: (pos) => {
+      const cur = get();
+      const pub = cur.publicState;
+      if (!pub || pub.phase !== 'MAIN_ACTION') return;
+      const viewerSeat = cur.mode === 'local' ? pub.activeSeat : cur.mySeat;
+      if (pub.activeSeat !== viewerSeat) return;
+      if (cur.privilegeMode || cur.reserveTarget) return;
+
+      const gem = pub.board[pos[0]]?.[pos[1]];
+      if (!gem || gem === 'gold') return;
+      if (cur.selectedPositions.some((p) => p[0] === pos[0] && p[1] === pos[1])) return;
+      if (cur.selectedPositions.length >= 3) return;
+      if (!validateGemLine(pub.board, [...cur.selectedPositions, pos]).valid) return;
+
+      const next = [...cur.selectedPositions, pos];
       set({ selectedPositions: next });
+      audioManager.play(next.length % 2 === 1 ? 'gem_select_1' : 'gem_select_2', {
+        volume: 0.5,
+        playbackRate: 0.92 + next.length * 0.08,
+      });
+      audioManager.vibrate(10);
     },
 
     setSelectedPositions: (positions) => set({ selectedPositions: positions }),
     clearSelection: () => set({ selectedPositions: [], privilegeMode: false, reserveTarget: null }),
     togglePrivilegeMode: () => {
+      const cur = get();
+      const pub = cur.publicState;
+      if (!cur.privilegeMode) {
+        const viewerSeat = cur.mode === 'local' ? pub?.activeSeat ?? 0 : cur.mySeat;
+        const me = pub?.players[viewerSeat];
+        if (!pub || pub.phase !== 'MAIN_ACTION' || !me || me.privileges < 1) {
+          showErrorToast('Hiện không thể dùng Cuộn Đặc Quyền.');
+          return;
+        }
+        if (countNonGoldGems(pub.board) === 0) {
+          showErrorToast('Bảng không còn ngọc thường để dùng Cuộn.');
+          return;
+        }
+      }
       audioManager.play('ui_click', { volume: 0.45 });
       set((s) => ({
         privilegeMode: !s.privilegeMode,
